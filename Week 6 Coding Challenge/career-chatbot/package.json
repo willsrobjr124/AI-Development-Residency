@@ -1,0 +1,23 @@
+{
+  "name": "career-pathways-chatbot",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "data:download": "tsx --env-file-if-exists=.env scripts/download-data.ts",
+    "data:check": "tsx --env-file-if-exists=.env scripts/load-data.ts --dry-run",
+    "data:load": "tsx --env-file-if-exists=.env scripts/load-data.ts",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "2.119.2",
+    "ai": "7.0.177",
+    "csv-parse": "7.0.3",
+    "exceljs": "4.4.0",
+    "fflate": "0.7.5"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "tsx": "4.23.15",
+    "typescript": "6.0.3"
+  }
+}

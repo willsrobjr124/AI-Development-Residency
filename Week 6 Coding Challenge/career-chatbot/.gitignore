@@ -1,0 +1,10 @@
+# Raw source downloads (large; link to the official sources instead)
+data/raw/
+
+# Secrets: never commit keys
+.env
+.env.*
+!.env.example
+
+node_modules/
+.next/
