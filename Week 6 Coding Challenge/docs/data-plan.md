@@ -85,7 +85,7 @@ This should be a **new Supabase project**, separate from the ADHD Financial App,
    - Say "I don't have that" if the facts don't cover the question.
 5. **Show the sources** under every answer.
 
-**The embedding model:** `openai/text-embedding-3-small`, through Vercel AI Gateway. About 1,000 careers × about 600 words each comes to roughly 1 million tokens, which costs about **$0.02 at the listed price.** We embed once when loading, then once per question.
+**The embedding model:** `voyage/voyage-4-lite` (1,024 numbers per vector), through Vercel AI Gateway. We first planned `openai/text-embedding-3-small`, but Vercel's free tier doesn't include it, and Voyage 4 Lite is built for search and is on the free tier. The 1,016 career summaries come to about 367,000 tokens, which is covered by free credit. We embed once when loading, then once per question, using the same model both times. The free tier allows 5 requests a minute, so the loader waits between batches.
 
 ## 5. How the data gets loaded
 
@@ -143,5 +143,5 @@ This should be a **new Supabase project**, separate from the ADHD Financial App,
 - National Center for O\*NET Development. [O\*NET Database license](https://www.onetcenter.org/license_db.html) and [O\*NET 31.0 data dictionary](https://www.onetcenter.org/dictionary/31.0/mysql/).
 - NCES. [CIP 2020 to SOC 2018 crosswalk](https://nces.ed.gov/ipeds/cipcode/resources.aspx?y=56).
 - CareerOneStop. [Web API](https://cloudfront.careeronestop.org/Developers/WebAPI/Web-API.aspx).
-- Vercel. [AI Gateway embeddings](https://vercel.com/docs/ai-gateway/capabilities/embeddings) and [text-embedding-3-small](https://vercel.com/ai-gateway/models/text-embedding-3-small).
+- Vercel. [AI Gateway embeddings](https://vercel.com/docs/ai-gateway/capabilities/embeddings) and [voyage-4-lite](https://vercel.com/ai-gateway/models/voyage-4-lite).
 - Shuster, K., et al. (2021). [Retrieval augmentation reduces hallucination in conversation](https://doi.org/10.18653/v1/2021.findings-emnlp.320). Salinas, A., et al. (2023). [The unequal opportunities of large language models](https://arxiv.org/abs/2308.02053).

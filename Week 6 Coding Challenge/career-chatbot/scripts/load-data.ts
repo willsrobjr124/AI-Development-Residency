@@ -22,7 +22,10 @@ import { RAW_DIR, onetVersion, onetZipName, sourceRows } from './sources';
 
 const DRY_RUN = process.argv.includes('--dry-run');
 const SKIP_EMBEDDINGS = process.argv.includes('--skip-embeddings');
-const EMBEDDING_MODEL = 'openai/text-embedding-3-small'; // 1536 dimensions, matches the table
+// On Vercel AI Gateway's free tier. 1024 dimensions, matching career_chunks.embedding.
+// The chatbot must embed questions with this same model.
+const EMBEDDING_MODEL = 'voyage/voyage-4-lite';
+const EMBEDDING_DIMENSIONS = 1024;
 const RIASEC = ['Realistic', 'Investigative', 'Artistic', 'Social', 'Enterprising', 'Conventional'];
 const TOP_TASKS = 10;
 const TOP_SKILLS = 10;
@@ -457,16 +460,33 @@ async function main() {
   if (!SKIP_EMBEDDINGS) {
     console.log(`Creating meaning vectors with ${EMBEDDING_MODEL}…`);
     embeddings = [];
+    // The AI Gateway free tier allows 5 requests a minute, so send one batch
+    // every 13 seconds and wait a minute if the limit is still reached.
+    const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
     for (let i = 0; i < chunks.length; i += 100) {
-      const { embeddings: batch } = await embedMany({
-        model: EMBEDDING_MODEL,
-        values: chunks.slice(i, i + 100).map((c) => c.content),
-      });
-      embeddings.push(...batch);
+      if (i > 0) await sleep(13_000);
+      for (let attempt = 1; ; attempt++) {
+        try {
+          const { embeddings: batch } = await embedMany({
+            model: EMBEDDING_MODEL,
+            values: chunks.slice(i, i + 100).map((c) => c.content),
+            maxRetries: 0,
+          });
+          embeddings.push(...batch);
+          break;
+        } catch (err) {
+          const limited = /rate limit/i.test(String(err instanceof Error ? err.message : err));
+          if (!limited || attempt >= 4) throw err;
+          process.stdout.write('  (rate limit reached, waiting a minute)');
+          await sleep(65_000);
+        }
+      }
       process.stdout.write(`\r  ${Math.min(i + 100, chunks.length)} / ${chunks.length}`);
     }
     console.log('');
-    if (embeddings.some((e) => e.length !== 1536)) fail('Vectors are not 1536 numbers long; the table expects 1536.');
+    if (embeddings.some((e) => e.length !== EMBEDDING_DIMENSIONS)) {
+      fail(`Vectors are not ${EMBEDDING_DIMENSIONS} numbers long; the table expects ${EMBEDDING_DIMENSIONS}.`);
+    }
   }
 
   const db = createClient(url, key, { auth: { persistSession: false } });
