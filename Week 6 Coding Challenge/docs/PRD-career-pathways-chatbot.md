@@ -8,7 +8,7 @@
 
 An accessible AI chatbot that helps people find a career, and the steps to get there, using only trusted public data. It is built for people who have no one to ask: first-generation and low-income learners, college students unsure about a major, and adults changing careers. It answers from the U.S. Department of Labor's O\*NET data and other trusted sources (Closed RAG), never from guesses, and gives one clear next step at a time.
 
-## 3. Background
+## 2. Background
 
 **Why this matters to me.** I grew up in a low-income neighborhood where educational resources didn't exist. No one showed me how to apply for college, how to write an admissions essay, or which career paths were out there and what they offered. I had to figure it out alone, and it took longer than it should have. Many people still start from that same place.
 
@@ -25,17 +25,17 @@ See the [research foundation](research-foundation.md).
 
 **Why now.** The Week 6 challenge asks for a Closed RAG chatbot on O\*NET, hosted on Vercel and Supabase. My instructor confirmed I can add other trusted sources. That lets the chatbot go beyond "here's a job" to "here's how you get there, and who can help for free."
 
-## 4. Objective
+## 3. Objective
 
 Help someone with no guidance leave one conversation with a career direction they understand and **one next step they can take this week**, with every fact traceable to a trusted source.
 
-**Key results** *(proposed; see 7.4)*
+**Key results** *(proposed; see 6.4)*
 
 1. **Accurate:** in a test set of 30 questions, 100% of career facts match the source data, and the chatbot says "I don't have that information" instead of guessing when the data has no answer.
 2. **Useful:** at least 2 of 3 testers from each segment can name a next step they'd actually take.
 3. **Accessible:** every screen passes WCAG 2.2 AA and works with only a keyboard and with a screen reader.
 
-## 5. Market segments
+## 4. Market segments
 
 These are defined by the problem people face, not by age or income.
 
@@ -51,7 +51,7 @@ These are defined by the problem people face, not by age or income.
 - Some will have ADHD, dyslexia or other access needs.
 - The chatbot gives information and options, not personal financial, legal or admissions advice.
 
-## 6. Value propositions
+## 5. Value propositions
 
 **A. People with no guidance**
 
@@ -86,9 +86,9 @@ These are defined by the problem people face, not by age or income.
 
 > *We help career switchers see which careers already fit their skills, and the shortest free or low-cost way in.*
 
-## 7. Solution
+## 6. Solution
 
-### 7.1 Key flow
+### 6.1 Key flow
 
 1. **Choose a starting point:** "I don't know where to start," "Help me pick a major," or "I want to switch careers."
 2. Answer **3 to 5 short questions**, one at a time, with skip always available.
@@ -96,7 +96,7 @@ These are defined by the problem people face, not by age or income.
 4. Tap a career to see **pathways**: majors, training and free programs.
 5. **Save my plan:** one next step, plus links, to keep or share.
 
-### 7.2 Key features (first version)
+### 6.2 Key features (first version)
 
 - **Closed RAG chat:** answers come only from the stored data, and every answer shows its sources. If the data doesn't cover something, the chatbot says so.
 - **Fair by design:**
@@ -118,7 +118,7 @@ These are defined by the problem people face, not by age or income.
   - "Careers from your words" and "Words to know" come later.
 - **Save my plan:** a simple summary the person can copy, so nothing has to be remembered.
 
-### 7.3 Technology
+### 6.3 Technology
 
 - **App:** Next.js on Vercel, so the AI key stays on the server.
 - **AI:** Vercel AI Gateway.
@@ -126,16 +126,16 @@ These are defined by the problem people face, not by age or income.
 - **Sources:** O\*NET (CC BY 4.0, credited in the app), CIP-to-SOC crosswalk (NCES), BLS Employment Projections, CareerOneStop, studentaid.gov, College Scorecard (later), and a hand-checked nonprofit table.
 - **Privacy:** no accounts in version 1. Chats aren't stored with personal details.
 
-### 7.4 Assumptions and open questions
+### 6.4 Assumptions and open questions
 
-- **Assumption:** the key results in section 4 are a starting point. *Check them against the instructor's grading criteria.*
+- **Assumption:** the key results in section 3 are a starting point. *Check them against the instructor's grading criteria.*
 - **Assumption:** about one week to build. *Confirm the due date.*
 - **Open:** CareerOneStop and College Scorecard need free API registration, which you would do yourself. If that's slow, version 1 uses downloaded data files instead.
 - **Open:** which nonprofits go on the list. Start with about 10 national programs, each checked by hand.
 - **Open:** whether to show local programs, which needs a ZIP code. Version 1 may stay national.
 - **Assumption:** testers can be found for each segment, including first-generation learners.
 
-## 8. Release
+## 7. Release
 
 **Version 1 (this challenge):**
 
