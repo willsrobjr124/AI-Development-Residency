@@ -9,7 +9,8 @@
     "data:download": "tsx --env-file-if-exists=.env scripts/download-data.ts",
     "data:check": "tsx --env-file-if-exists=.env scripts/load-data.ts --dry-run",
     "data:load": "tsx --env-file-if-exists=.env scripts/load-data.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {
     "@supabase/supabase-js": "2.119.2",

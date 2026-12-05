@@ -58,6 +58,7 @@ These run in the app's code on every message, so they work even if the AI ignore
 |---|---|
 | **Numbers check** | Every dollar amount and percentage in the answer must appear in CONTEXT. If one doesn't, the answer is thrown out and rewritten once. If it fails again, the person gets a plain answer built straight from the database |
 | **Sources check** | An answer that states facts must include at least one source tag. The app turns the tags into a source list under the answer |
+| **Career name check** | Career names in the answer must match the career cards letter for letter. If the AI misspells a name (on 2026-12-05 it wrote "Stickers and Order Fillers" for "Stockers and Order Fillers"), code replaces it with the exact title from the database. Plural and capital-letter differences are left alone, and one-word titles are skipped so ordinary words never change. Tested in `career-chatbot/tests/career-names.test.ts` |
 | **Length check** | Answers are capped at about 400 tokens |
 
 **Settings:**

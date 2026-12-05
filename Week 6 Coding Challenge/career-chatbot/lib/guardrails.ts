@@ -81,3 +81,57 @@ export function hasSourceTagIfNeeded(reply: string): boolean {
 export function stripUnknownTags(reply: string, known: string[]): string {
   return reply.replace(/\[S(\d+)\]/g, (m) => (known.includes(m) ? m : ''));
 }
+
+/** Number of single-letter edits (add, remove, swap) between two words. */
+function editDistance(a: string, b: string): number {
+  const row = Array.from({ length: b.length + 1 }, (_, j) => j);
+  for (let i = 1; i <= a.length; i++) {
+    let prev = row[0];
+    row[0] = i;
+    for (let j = 1; j <= b.length; j++) {
+      const tmp = row[j];
+      row[j] = Math.min(row[j] + 1, row[j - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = tmp;
+    }
+  }
+  return row[b.length];
+}
+
+/** How a reply word compares to a title word: same, a small typo, or different. */
+function compareWord(said: string, title: string): 'same' | 'typo' | 'different' {
+  const s = said.toLowerCase();
+  const t = title.toLowerCase();
+  // Case and plural differences are normal grammar, not typos.
+  if (s === t || s + 's' === t || s === t + 's' || s + 'es' === t || s === t + 'es') return 'same';
+  if (t.length >= 5 && editDistance(s, t) <= (t.length >= 8 ? 2 : 1)) return 'typo';
+  return 'different';
+}
+
+/**
+ * Career names in the reply must match the career cards exactly. The AI sometimes
+ * misspells a title (it once wrote "Stickers and Order Fillers" for "Stockers and
+ * Order Fillers"). When a phrase in the reply is the same as a card title except
+ * for small typos, it is replaced with the title from the database.
+ */
+export function fixCareerNames(reply: string, titles: string[]): { text: string; fixed: string[] } {
+  const fixed: string[] = [];
+  let text = reply;
+  for (const title of titles) {
+    const titleWords = title.match(/[A-Za-z']+/g) ?? [];
+    // One-word titles are skipped: too easy to confuse with ordinary words.
+    if (titleWords.length < 2) continue;
+    const words = [...text.matchAll(/[A-Za-z']+/g)];
+    for (let i = words.length - titleWords.length; i >= 0; i--) {
+      const window = words.slice(i, i + titleWords.length);
+      const results = window.map((w, k) => compareWord(w[0], titleWords[k]));
+      const typos = results.filter((r) => r === 'typo').length;
+      if (results.includes('different') || typos === 0 || typos * 2 > titleWords.length) continue;
+      const start = window[0].index!;
+      const end = window[window.length - 1].index! + window[window.length - 1][0].length;
+      fixed.push(text.slice(start, end));
+      text = text.slice(0, start) + title + text.slice(end);
+      i -= titleWords.length - 1; // don't re-check words that were just replaced
+    }
+  }
+  return { text, fixed };
+}

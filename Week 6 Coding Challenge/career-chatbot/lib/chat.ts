@@ -6,6 +6,7 @@ import { generateText } from 'ai';
 import {
   CRISIS_REPLY,
   cleanInput,
+  fixCareerNames,
   hasSourceTagIfNeeded,
   isCrisis,
   numbersMatchContext,
@@ -81,6 +82,10 @@ export async function runChat(req: ChatRequest): Promise<ChatResponse> {
   // Plain text only: remove any markdown the model adds anyway.
   const plain = text.replace(/\[NO_CARDS\]/gi, '').replace(/\*\*|__|`/g, '').replace(/^#+\s*/gm, '').trim();
   let reply = stripUnknownTags(plain, Object.values(SOURCES).map((s) => s.tag));
+  // Career names must match the cards (from the database) letter for letter.
+  const names = fixCareerNames(reply, facts.map((f) => f.career.title));
+  if (names.fixed.length) console.warn('Fixed career names in reply:', names.fixed);
+  reply = names.text;
   // Output checks: no numbers that aren't in CONTEXT, and numbers must carry a source.
   if (!numbersMatchContext(reply, context) || !hasSourceTagIfNeeded(reply)) {
     reply = facts.length
