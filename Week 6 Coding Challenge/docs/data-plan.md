@@ -48,6 +48,8 @@ We use the **O\*NET 31.0 Database (August 2026 release)**, which has 46 files. W
 
 Typical education comes from BLS instead of O\*NET's Education file, because BLS gives one clear answer for each career.
 
+BLS reports pay, outlook and education for a whole **job group** (a 6-digit SOC code), not for each O\*NET career. Some groups hold several careers. For example, the Logisticians group covers Logisticians, Logistics Analysts and Logistics Engineers. So these facts are stored once per group in `soc_groups`, and a career card says when its pay belongs to a group (added 2026-12-05).
+
 ## 3. Database design (Supabase)
 
 This should be a **new Supabase project**, separate from the ADHD Financial App, so the two can't affect each other. *(Your decision, see section 8.)*
@@ -55,13 +57,14 @@ This should be a **new Supabase project**, separate from the ADHD Financial App,
 | Table | Holds | Filled by |
 |---|---|---|
 | `sources` | Each source's name, version, download date, license and credit line | Loading script |
-| `occupations` | Career code, title, description, Job Zone, typical education, outlook, pay | Loading script (O\*NET and BLS) |
+| `soc_groups` | One job group (6-digit SOC): its name, typical education, pay, job growth, and how many careers it holds | Loading script (BLS) |
+| `occupations` | Career code, title, description, Job Zone, and its job group | Loading script (O\*NET) |
 | `occupation_titles` | Other job titles for each career | Loading script |
 | `occupation_tasks` | The top 5 tasks for each career | Loading script |
 | `occupation_skills` | The top 10 skills and knowledge areas, with scores | Loading script |
 | `occupation_interests` | Interest scores for each career | Loading script |
 | `majors` | Major code, name and description | Loading script (CIP) |
-| `major_occupations` | Which majors lead to which careers | Loading script (crosswalk) |
+| `major_occupations` | Which majors lead to which job groups, and so to their careers | Loading script (crosswalk) |
 | `programs` | The checked nonprofit list: name, who it serves, what it offers, cost, area, link, date last checked, who checked it | By hand |
 | `guides` | Short step-by-step guides (applying to college, FAFSA, apprenticeships), each with its source links | By hand, from official pages |
 | `career_chunks` | One searchable text summary per career, plus its **vector** (meaning) | Loading script (embeddings) |

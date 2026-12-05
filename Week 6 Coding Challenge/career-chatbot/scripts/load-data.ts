@@ -140,10 +140,6 @@ function readOnet() {
       title: o['Title'],
       description: o['Description'],
       job_zone: zone && zone >= 1 && zone <= 5 ? zone : null,
-      typical_education: null as string | null,
-      median_wage: null as number | null,
-      employment_change_pct: null as number | null,
-      outlook: null as string | null,
       source_ids: ['onet'],
     };
   });
@@ -343,7 +339,11 @@ async function readMajors() {
 
 // ---------------------------------------------------------------- Career summaries
 
-function buildChunks(data: ReturnType<typeof readOnet>, jobZoneName: Map<number, string>) {
+function buildChunks(
+  data: ReturnType<typeof readOnet>,
+  jobZoneName: Map<number, string>,
+  educationBySoc: Map<string, string | null>,
+) {
   const titles = groupBy(data.titles, (t) => t.occupation_code);
   const tasks = groupBy(data.tasks, (t) => t.occupation_code);
   const skills = groupBy(data.skillRows, (s) => s.occupation_code);
@@ -364,7 +364,8 @@ function buildChunks(data: ReturnType<typeof readOnet>, jobZoneName: Map<number,
     const top = (interests.get(o.code) ?? []).sort((a, b) => b.score - a.score).slice(0, 2).map((i) => i.interest);
     if (top.length) parts.push(`Interests: ${top.join(', ')}.`);
     if (o.job_zone) parts.push(`Preparation: ${jobZoneName.get(o.job_zone) ?? `Job Zone ${o.job_zone}`}.`);
-    if (o.typical_education) parts.push(`Typical education: ${o.typical_education}.`);
+    const education = educationBySoc.get(o.soc_code);
+    if (education) parts.push(`Typical education: ${education}.`);
     return { occupation_code: o.code, content: parts.join(' ') };
   });
 }
@@ -384,6 +385,7 @@ async function clearAll(db: SupabaseClient) {
   const steps: [string, string][] = [
     ['occupations', 'code'],
     ['majors', 'cip_code'],
+    ['soc_groups', 'soc_code'],
     ['job_zones', 'zone'],
     ['sources', 'id'],
   ];
@@ -408,24 +410,37 @@ async function main() {
   const catchAllSocs = new Set(
     onet.occupations.filter((o) => o.code.endsWith('.00') && /all other/i.test(o.title)).map((o) => o.soc_code),
   );
-  const majorOccupations = allMajorLinks.filter((m) => !catchAllSocs.has(m.soc_code));
-  console.log(`Skipped ${allMajorLinks.length - majorOccupations.length} major links to catch-all "All Other" careers`);
+  // Keep only links to job groups that have an O*NET career (the database checks this too).
+  const onetSocs = new Set(onet.occupations.map((o) => o.soc_code));
+  const majorOccupations = allMajorLinks.filter((m) => !catchAllSocs.has(m.soc_code) && onetSocs.has(m.soc_code));
+  console.log(`Skipped ${allMajorLinks.length - majorOccupations.length} major links to catch-all "All Other" careers or to job groups with no O*NET career`);
 
+  // Job groups (6-digit SOC). BLS reports pay, outlook and education per group,
+  // so they're stored once per group instead of copied onto every career in it.
+  // A group's name is its O*NET career ending in .00, when there is one.
+  const careersBySoc = groupBy(onet.occupations, (o) => o.soc_code);
+  const socGroups = [...careersBySoc].map(([soc_code, careers]) => {
+    const b = bls?.get(soc_code);
+    const named = careers.find((c) => c.code === `${soc_code}.00`) ?? [...careers].sort((a, z) => a.title.localeCompare(z.title))[0];
+    return {
+      soc_code,
+      title: named.title,
+      typical_education: b?.typical_education ?? null,
+      median_wage: b?.median_wage ?? null,
+      employment_change_pct: b?.employment_change_pct ?? null,
+      career_count: careers.length,
+    };
+  });
   let blsMatched = 0;
-  if (bls) {
-    for (const o of onet.occupations) {
-      const b = bls.get(o.soc_code);
-      if (!b) continue;
-      Object.assign(o, b);
-      o.source_ids = ['onet', 'bls_ep'];
-      blsMatched++;
-    }
+  for (const o of onet.occupations) {
+    if (!bls?.has(o.soc_code)) continue;
+    o.source_ids = ['onet', 'bls_ep'];
+    blsMatched++;
   }
+  const educationBySoc = new Map(socGroups.map((g) => [g.soc_code, g.typical_education]));
 
   const jobZoneName = new Map(onet.jobZones.map((z) => [z.zone, z.name]));
-  const chunks = buildChunks(onet, jobZoneName);
-  const socCodes = new Set(onet.occupations.map((o) => o.soc_code));
-  const linkedPairs = majorOccupations.filter((m) => socCodes.has(m.soc_code)).length;
+  const chunks = buildChunks(onet, jobZoneName, educationBySoc);
 
   // ---- Checks
   const noZone = onet.occupations.filter((o) => !o.job_zone).length;
@@ -433,8 +448,9 @@ async function main() {
   console.log(`  Careers: ${onet.occupations.length.toLocaleString()} (${noZone} have no Job Zone in O*NET)`);
   console.log(`  Other titles: ${onet.titles.length.toLocaleString()} · Tasks: ${onet.tasks.length.toLocaleString()} · Skills and knowledge: ${onet.skillRows.length.toLocaleString()}`);
   console.log(`  Interest scores: ${onet.interestRows.length.toLocaleString()} · Similar-career links: ${onet.relatedRows.length.toLocaleString()} · Job Zones: ${onet.jobZones.length}`);
+  console.log(`Job groups (SOC): ${socGroups.length.toLocaleString()} (${socGroups.filter((g) => g.career_count > 1).length} hold more than one career)`);
   console.log(bls ? `BLS: pay and outlook matched for ${blsMatched.toLocaleString()} careers` : 'BLS: file not found, so no pay or outlook (see "npm run data:download")');
-  console.log(`NCES: ${majors.length.toLocaleString()} majors · ${majorOccupations.length.toLocaleString()} major-to-career links (${linkedPairs.toLocaleString()} match a career)`);
+  console.log(`NCES: ${majors.length.toLocaleString()} majors · ${majorOccupations.length.toLocaleString()} major-to-career links`);
   console.log(`Career summaries: ${chunks.length.toLocaleString()} (about ${Math.round(chunks.reduce((n, c) => n + c.content.length, 0) / 4 / 1000).toLocaleString()}k tokens to embed)`);
   if (onet.occupations.length < 500) fail('Fewer than 500 careers: the O*NET files look incomplete.');
   // O*NET 31.0 combined Job Zones 1 and 2 into one ("Job Zone 1-2"), stored as zone 2.
@@ -496,6 +512,7 @@ async function main() {
   await clearAll(db);
   await insertAll(db, 'sources', sourceRows(today, Boolean(bls)));
   await insertAll(db, 'job_zones', onet.jobZones);
+  await insertAll(db, 'soc_groups', socGroups);
   await insertAll(db, 'occupations', onet.occupations);
   await insertAll(db, 'occupation_titles', onet.titles, 1000);
   await insertAll(db, 'occupation_tasks', onet.tasks, 1000);

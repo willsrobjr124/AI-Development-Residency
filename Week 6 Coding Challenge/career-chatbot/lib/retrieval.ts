@@ -20,6 +20,8 @@ export type Career = {
   task: string | null;
   training: string | null;
   pay: string | null;
+  /** The job group's name when BLS reports this pay for several careers together. */
+  payGroup: string | null;
   growth: string | null;
   trainingUrl: string;
 };
@@ -91,12 +93,23 @@ type Facts = {
   majors: string[];
 };
 
+type SocGroup = {
+  title: string;
+  typical_education: string | null;
+  median_wage: number | null;
+  employment_change_pct: number | null;
+  career_count: number;
+};
+
 /** Looks up everything about a few careers in plain database queries (no AI). */
 export async function careerFacts(codes: string[]): Promise<Facts[]> {
   if (codes.length === 0) return [];
   const client = db();
   const [occ, tasks, skills, interests, zones] = await Promise.all([
-    client.from('occupations').select('code, soc_code, title, description, job_zone, typical_education, median_wage, employment_change_pct').in('code', codes),
+    client
+      .from('occupations')
+      .select('code, soc_code, title, description, job_zone, soc_groups(title, typical_education, median_wage, employment_change_pct, career_count)')
+      .in('code', codes),
     client.from('occupation_tasks').select('occupation_code, task, rank').in('occupation_code', codes).lte('rank', 3).order('rank'),
     client.from('occupation_skills').select('occupation_code, kind, name, rank').in('occupation_code', codes).lte('rank', 5).order('rank'),
     client.from('occupation_interests').select('occupation_code, interest, score').in('occupation_code', codes).order('score', { ascending: false }),
@@ -113,6 +126,8 @@ export async function careerFacts(codes: string[]): Promise<Facts[]> {
     .map((code) => byCode.get(code))
     .filter((o): o is NonNullable<typeof o> => Boolean(o))
     .map((o) => {
+      // BLS facts belong to the job group (6-digit SOC), not to each O*NET career.
+      const g = o.soc_groups as unknown as SocGroup | null;
       const t = (tasks.data ?? []).filter((x) => x.occupation_code === o.code).map((x) => x.task);
       const s = (skills.data ?? []).filter((x) => x.occupation_code === o.code);
       const majors = (links.data ?? [])
@@ -125,9 +140,10 @@ export async function careerFacts(codes: string[]): Promise<Facts[]> {
           code: o.code,
           title: o.title,
           task: t[0] ?? null,
-          training: plainEducation(o.typical_education),
-          pay: o.median_wage ? `${money(o.median_wage)} a year` : null,
-          growth: o.employment_change_pct != null ? `${o.employment_change_pct}%` : null,
+          training: plainEducation(g?.typical_education ?? null),
+          pay: g?.median_wage ? `${money(g.median_wage)} a year` : null,
+          payGroup: g?.median_wage && g.career_count > 1 ? g.title : null,
+          growth: g?.employment_change_pct != null ? `${g.employment_change_pct}%` : null,
           trainingUrl: `https://www.careeronestop.org/Toolkit/Training/find-local-training.aspx?keyword=${encodeURIComponent(o.title)}`,
         },
         description: o.description,
@@ -136,7 +152,7 @@ export async function careerFacts(codes: string[]): Promise<Facts[]> {
         knowledge: s.filter((x) => x.kind === 'knowledge').map((x) => x.name),
         interests: (interests.data ?? []).filter((x) => x.occupation_code === o.code).slice(0, 2).map((x) => x.interest),
         jobZone: o.job_zone ? zoneName.get(o.job_zone) ?? null : null,
-        educationRaw: o.typical_education,
+        educationRaw: g?.typical_education ?? null,
         majors,
       };
     });
@@ -180,7 +196,10 @@ export function buildContext(facts: Facts[], majors: { title: string; careers: s
     if (f.interests.length) lines.push(`   - Interest types ${SOURCES.onet.tag}: ${f.interests.join(', ')}`);
     if (f.jobZone) lines.push(`   - Preparation ${SOURCES.onet.tag}: ${f.jobZone}`);
     if (f.educationRaw) lines.push(`   - Typical education to start ${SOURCES.bls.tag}: ${f.educationRaw}${f.career.training !== f.educationRaw ? ` (${f.career.training})` : ''}`);
-    if (f.career.pay) lines.push(`   - National median pay in 2025 ${SOURCES.bls.tag}: ${f.career.pay}`);
+    if (f.career.pay) {
+      const group = f.career.payGroup ? ` (BLS reports this for the whole "${f.career.payGroup}" job group, not this career alone)` : '';
+      lines.push(`   - National median pay in 2025 ${SOURCES.bls.tag}: ${f.career.pay}${group}`);
+    }
     if (f.career.growth) lines.push(`   - Expected change in jobs, 2025 to 2035 ${SOURCES.bls.tag}: ${f.career.growth}`);
     if (f.majors.length) lines.push(`   - Majors that lead here ${SOURCES.nces.tag}: ${f.majors.join('; ')}`);
     lines.push(`   - Training, apprenticeships and job centers ${SOURCES.cos.tag}: the "Find training" link on this career's card`);

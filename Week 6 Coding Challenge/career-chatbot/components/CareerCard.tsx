@@ -4,6 +4,7 @@ export type Career = {
   task: string | null;
   training: string | null;
   pay: string | null;
+  payGroup: string | null;
   growth: string | null;
   trainingUrl: string;
 };
@@ -38,6 +39,9 @@ export default function CareerCard({ career, onChoose }: { career: Career; onCho
             </>
           )}
         </dl>
+        {career.pay && career.payGroup && (
+          <span className="facts-note">BLS reports this pay for all {career.payGroup} jobs together.</span>
+        )}
         <span className="visually-hidden">Choose to see how people get there.</span>
       </button>
       <div className="card-foot">
