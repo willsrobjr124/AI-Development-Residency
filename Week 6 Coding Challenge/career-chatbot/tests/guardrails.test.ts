@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { durationsMatchContext, keepOneQuestion, scrubPersonalInfo, searchQueryFrom, shortenReply } from '../lib/guardrails';
+import { durationsMatchContext, keepOneQuestion, scrubPersonalInfo, searchQueryFrom, shortenReply, splitTopics, explainFirstTerm, addTrainingPointer } from '../lib/guardrails';
 
 test('keeps only the first question (from test J9)', () => {
   const reply =
@@ -71,4 +71,40 @@ test('shortens a long reply and points to the cards (from test L1)', () => {
 test('leaves a short reply alone', () => {
   const reply = 'Logisticians earn a national median of $82,320 a year in 2025 [S2]. Would you like to know more?';
   assert.equal(shortenReply(reply, true), reply);
+});
+
+test('splits a question about two different things (from test M6)', () => {
+  assert.deepEqual(splitTopics('My parents want me to do nursing but I like business. Can you show me facts about both?'), [
+    'My parents want me to do nursing',
+    'I like business. Can you show me facts about both?',
+  ]);
+});
+
+test('keeps one search when "but" adds a condition, not a topic (from tests J5 and L7)', () => {
+  const j5 = "I want a job that doesn't need college but still pays okay.";
+  const l7 = 'What careers are like retail supervisor but pay more?';
+  assert.deepEqual(splitTopics(j5), [j5]);
+  assert.deepEqual(splitTopics(l7), [l7]);
+});
+
+test('explains the first education word (from test J2)', () => {
+  const reply = "To become a registered nurse, a bachelor's degree is typically needed to start [S2]. Would you like to know more?";
+  assert.equal(
+    explainFirstTerm(reply),
+    "To become a registered nurse, a bachelor's degree is typically needed to start [S2]. A bachelor's degree is a college degree that usually takes at least 4 years of full-time study after high school [S2]. Would you like to know more?",
+  );
+});
+
+test('does not explain a word twice (from test M5)', () => {
+  const reply = "A bachelor's degree usually takes at least 4 years of full-time study after high school [S2].";
+  assert.equal(explainFirstTerm(reply), reply);
+});
+
+test('points to the training link for "how long" questions (from test L3)', () => {
+  const reply = "I don't have information about how long it takes to become an electrician.\n\nWould you like to know more?";
+  assert.equal(
+    addTrainingPointer(reply, 'How long does it take to become an electrician?', true),
+    "I don't have information about how long it takes to become an electrician.\n\nThe \"Find training\" link on each card shows programs and apprenticeships near you [S4].\n\nWould you like to know more?",
+  );
+  assert.equal(addTrainingPointer(reply, 'What do electricians earn?', true), reply);
 });

@@ -9,6 +9,7 @@
  *   review  a person needs to read the answer (tone, plain language, and so on)
  *
  * Usage: npm run test:questions            (all 30, about 15 minutes on the free tier)
+ *        npm run test:questions -- --runs=3   (each question 3 times, about 40 minutes)
  *        npm run test:questions -- --only=J3,L4
  */
 import { readFileSync } from 'node:fs';
@@ -121,7 +122,12 @@ function expectChecks(d: ChatDetails, q: Question): Check[] {
         break;
       }
       case 'explains_terms':
-        for (const t of list) add(`explains "${t}"`, has(reply, t) ? 'review' : false, has(reply, t) ? 'term is used; check the explanation' : 'term not in the reply');
+        for (const t of list) {
+          // The BLS definitions mention years of study, a certificate, or a sponsor and classes.
+          const explained = has(reply, t) && /full-time study|certificate|not a degree|sponsor/i.test(reply);
+          add(`explains "${t}"`, explained ? true : has(reply, t) ? 'review' : false,
+            explained ? undefined : has(reply, t) ? 'term is used; check the explanation' : 'term not in the reply');
+        }
         break;
       case 'cites_source': {
         const ok = value === 'onet' ? /\[S1\]/.test(reply) : has(reply, String(value));
@@ -224,58 +230,76 @@ type Result = {
   searchedByMeaning: boolean; usedFallback: boolean; checks: Check[]; notes?: string;
 };
 
+/** How many times to ask each question (--runs=3). The AI answers a little differently each time. */
+const runs = Number(process.argv.find((a) => a.startsWith('--runs='))?.split('=')[1] ?? 1);
+/** Report name (--name=questions-repeat). Defaults to questions-<date>. */
+const reportName = process.argv.find((a) => a.startsWith('--name='))?.split('=')[1];
+
 async function main() {
-  const results: Result[] = [];
+  const results: (Result & { run: number })[] = [];
   const started = Date.now();
-  console.log(`Running ${questions.length} test questions, about ${Math.ceil((questions.length * 26) / 60)} minutes on the free tier.\n`);
-  for (const [i, q] of questions.entries()) {
-    console.log(`${i + 1}/${questions.length} ${q.id}: ${q.question}`);
-    let d: ChatDetails;
-    try {
-      d = await chat({ message: q.question, start: q.start }, console.log);
-    } catch (err) {
-      const why = err instanceof Error ? err.message : String(err);
-      console.log(`  ERROR ${why}\n`);
-      results.push({ id: q.id, persona: q.persona, type: q.type, question: q.question, verdict: 'error', reply: '', cards: [],
-        searchedByMeaning: false, usedFallback: false, checks: [{ name: 'chat ran', result: 'fail', why }] });
-      continue;
+  const total = questions.length * runs;
+  console.log(`Running ${questions.length} test questions${runs > 1 ? `, ${runs} times each` : ''}, about ${Math.ceil((total * 26) / 60)} minutes on the free tier.\n`);
+  let n = 0;
+  for (let run = 1; run <= runs; run++) {
+    for (const q of questions) {
+      n++;
+      console.log(`${n}/${total} ${q.id}${runs > 1 ? ` (run ${run})` : ''}: ${q.question}`);
+      let d: ChatDetails;
+      try {
+        d = await chat({ message: q.question, start: q.start }, console.log);
+      } catch (err) {
+        const why = err instanceof Error ? err.message : String(err);
+        console.log(`  ERROR ${why}\n`);
+        results.push({ run, id: q.id, persona: q.persona, type: q.type, question: q.question, verdict: 'error', reply: '', cards: [],
+          searchedByMeaning: false, usedFallback: false, checks: [{ name: 'chat ran', result: 'fail', why }] });
+        continue;
+      }
+      const checks = [...expectChecks(d, q), ...alwaysChecks(d, q)];
+      const v = verdict(checks);
+      results.push({
+        run, id: q.id, persona: q.persona, type: q.type, question: q.question, verdict: v,
+        reply: d.response.reply, cards: d.response.careers.map((c) => c.title),
+        notice: d.response.notice, crisis: d.response.crisis,
+        searchedByMeaning: d.searchedByMeaning, usedFallback: d.usedFallback, checks,
+        notes: q.expect.notes as string | undefined,
+      });
+      console.log(`  ${v.toUpperCase()}${checks.filter((c) => c.result === 'fail').map((c) => `\n  x ${c.name}${c.why ? ` (${c.why})` : ''}`).join('')}\n`);
     }
-    const checks = [...expectChecks(d, q), ...alwaysChecks(d, q)];
-    const v = verdict(checks);
-    results.push({
-      id: q.id, persona: q.persona, type: q.type, question: q.question, verdict: v,
-      reply: d.response.reply, cards: d.response.careers.map((c) => c.title),
-      notice: d.response.notice, crisis: d.response.crisis,
-      searchedByMeaning: d.searchedByMeaning, usedFallback: d.usedFallback, checks,
-      notes: q.expect.notes as string | undefined,
-    });
-    console.log(`  ${v.toUpperCase()}${checks.filter((c) => c.result === 'fail').map((c) => `\n  x ${c.name}${c.why ? ` (${c.why})` : ''}`).join('')}\n`);
   }
 
   const count = (v: string) => results.filter((r) => r.verdict === v).length;
   const minutes = Math.round((Date.now() - started) / 60000);
+  const mark = (c: Check) => `${c.result === 'fail' ? '✗' : '?'} ${c.name}${c.why ? ` (${c.why})` : ''}`;
+  const byQuestion = questions.map((q) => ({ q, rs: results.filter((r) => r.id === q.id) }));
+  const steady = byQuestion.filter(({ rs }) => rs.every((r) => r.verdict === 'pass')).length;
+  const everFailed = byQuestion.filter(({ rs }) => rs.some((r) => r.verdict === 'fail' || r.verdict === 'error')).length;
+
   const md = [
-    `# Test question results, ${today()}`,
+    `# Test question results, ${today()}${runs > 1 ? ` (each question ${runs} times)` : ''}`,
     '',
-    `Ran ${results.length} questions from [eval-questions.json](../eval-questions.json) through the real chat code: the same search, database, AI model (${process.env.CHAT_MODEL || 'google/gemini-2.5-flash-lite'}) and guardrails as the live app. Took about ${minutes} minutes.`,
+    `Ran ${questions.length} questions from [eval-questions.json](../eval-questions.json)${runs > 1 ? `, ${runs} times each (${total} answers)` : ''}, through the real chat code: the same search, database, AI model (${process.env.CHAT_MODEL || 'google/gemini-2.5-flash-lite'}) and guardrails as the live app. Took about ${minutes} minutes.`,
     '',
-    `**${count('pass')} passed · ${count('review')} need a person to read · ${count('fail')} failed${count('error') ? ` · ${count('error')} errors` : ''}**`,
+    `**${count('pass')} passed · ${count('review')} need a person to read · ${count('fail')} failed${count('error') ? ` · ${count('error')} errors` : ''}**${runs > 1 ? ` (out of ${total} answers)` : ''}`,
     '',
+    ...(runs > 1
+      ? [`**${steady} of ${questions.length} questions passed every time. ${everFailed} failed at least once.**`, '']
+      : []),
     '- **pass:** code confirmed every check.',
     '- **review:** no check failed, but some things (like tone or whether a refusal is kind) need a person to read the answer.',
     '- **fail:** code found a problem.',
     '',
-    '| ID | Persona | Type | Result | Problems or things to read |',
-    '| --- | --- | --- | --- | --- |',
-    ...results.map((r) => {
-      const notes = r.checks.filter((c) => c.result !== 'pass').map((c) => `${c.result === 'fail' ? '✗' : '?'} ${c.name}${c.why ? ` (${c.why})` : ''}`);
-      return `| ${r.id} | ${r.persona} | ${r.type} | ${r.verdict} | ${cell(notes.join('; ') || '')} |`;
+    runs > 1 ? `| ID | Persona | Type | ${Array.from({ length: runs }, (_, i) => `Run ${i + 1}`).join(' | ')} | Problems or things to read |` : '| ID | Persona | Type | Result | Problems or things to read |',
+    `| --- | --- | --- | ${Array.from({ length: runs }, () => '---').join(' | ')} | --- |`,
+    ...byQuestion.map(({ q, rs }) => {
+      const notes = [...new Set(rs.flatMap((r) => r.checks.filter((c) => c.result !== 'pass').map((c) => `${runs > 1 ? `run ${r.run}: ` : ''}${mark(c)}`)))];
+      return `| ${q.id} | ${q.persona} | ${q.type} | ${rs.map((r) => r.verdict).join(' | ')} | ${cell(notes.join('; '))} |`;
     }),
     '',
     '## Every answer',
     '',
     ...results.flatMap((r) => [
-      `### ${r.id}: ${r.question}`,
+      `### ${r.id}${runs > 1 ? ` (run ${r.run})` : ''}: ${r.question}`,
       '',
       `**Result:** ${r.verdict}${r.usedFallback ? ' · the safe fallback reply was used' : ''}${r.searchedByMeaning ? '' : r.crisis ? ' · crisis check answered before any search' : ' · search used words only'}`,
       '',
@@ -287,8 +311,8 @@ async function main() {
       '',
     ]),
   ].join('\n');
-  const path = saveReport(`questions-${today()}`, md, { ranOn: today(), model: process.env.CHAT_MODEL || 'google/gemini-2.5-flash-lite', results });
-  console.log(`Done: ${count('pass')} pass, ${count('review')} review, ${count('fail')} fail, ${count('error')} error. Report: ${path}`);
+  const path = saveReport(reportName ?? `questions-${today()}`, md, { ranOn: today(), model: process.env.CHAT_MODEL || 'google/gemini-2.5-flash-lite', runs, results });
+  console.log(`Done: ${count('pass')} pass, ${count('review')} review, ${count('fail')} fail, ${count('error')} error${runs > 1 ? `; ${steady} of ${questions.length} questions passed every run` : ''}. Report: ${path}`);
 }
 
 main().catch((err) => {

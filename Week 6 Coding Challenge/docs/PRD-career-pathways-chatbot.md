@@ -150,6 +150,7 @@ These are defined by the problem people face, not by age or income.
 
 **Later:**
 
+- **MVP 2: switch the AI model to Claude Haiku** (`anthropic/claude-haiku-5.5`). Version 1 uses Google's free Gemini 2.5 Flash Lite. In testing it followed the instructions only some of the time and answered differently from run to run, so the most important rules had to move into code. Claude Haiku follows detailed instructions much better, but it needs paid AI Gateway credit. Rerun the test scripts after switching to confirm the change helps.
 - A "Report a problem" link on answers. Left out of MVP 1 because nothing is stored. It needs a place for reports to go first, such as GitHub Issues or a form.
 - Local programs by ZIP code.
 - College costs and outcomes from College Scorecard.

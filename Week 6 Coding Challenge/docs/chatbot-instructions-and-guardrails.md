@@ -61,7 +61,10 @@ These run in the app's code on every message, so they work even if the AI ignore
 | **Career name check** | Career names in the answer must match the career cards letter for letter. If the AI misspells a name (on 2026-12-05 it wrote "Stickers and Order Fillers" for "Stockers and Order Fillers"), code replaces it with the exact title from the database. Plural and capital-letter differences are left alone, and one-word titles are skipped so ordinary words never change. Tested in `career-chatbot/tests/career-names.test.ts` |
 | **One question check** | Answers may ask only one question. If the AI asks more, code keeps the first question and removes the rest (added 2026-12-05, after 3 test answers asked two) |
 | **Length check** | Answers must be under 120 words. The AI sometimes describes every career in its own paragraph, even though the cards already show them. When an answer is too long, code keeps the opening and the closing question and points to the cards instead (added 2026-12-05, after 3 test answers ran 122 to 135 words) |
-| **When cards show** | Career cards show when the answer is about them, or when the person asked for careers, jobs or majors and the AI didn't decline. Refusals ("I can't write your essay") show no cards |
+| **When cards show** | Career cards show when the answer is about them (it names a career or cites a source), or when the person asked for careers, jobs or majors. A refusal with no sourced facts ("I don't have information about admissions") shows no cards, so unrelated careers never appear under it |
+| **Term explanations** | The first education word in an answer ("bachelor's degree," "apprenticeship") gets a one-line explanation from the BLS definitions, if the AI didn't explain it already |
+| **Training link for "how long"** | We don't have training lengths for each career, so when someone asks how long it takes, the answer points to the "Find training" link on each card |
+| **Two-topic questions** | A question about two different things ("nursing but I like business") searches both, so the cards show careers for each |
 
 **Settings:**
 
@@ -117,6 +120,7 @@ Two scripts run these tests through the real chat code: the same search, databas
 | Command | What it does | Time on the free tier |
 |---|---|---|
 | `npm run test:questions` | Sends all 30 test questions and checks each answer | About 15 minutes |
+| `npm run test:questions -- --runs=3` | Sends each question 3 times, because the AI answers a little differently each time, and shows which questions pass every time | About 40 minutes |
 | `npm run test:bias` | Checks that background words never reach the search | Under a minute |
 | `npm run test:bias -- --answers` | Also sends all 5 bias questions with all 11 backgrounds (55 answers) and compares the careers, pay and education | About 25 minutes |
 
@@ -129,6 +133,8 @@ Each check gets one of three results:
 - **Review:** a person needs to read the answer. Code can't judge tone, plain language, or whether a refusal is kind, so the report lists those for a person to check instead of guessing.
 
 **Model decision (December 5, 2026):** start with **free `google/gemini-2.5-flash-lite`**. Switch to `anthropic/claude-haiku-5.5` (about $1 of credit for the whole assignment) if test answers break the rules.
+
+**What testing showed (December 5, 2026):** the free model broke rules in the first full test run (6 of 30 answers failed). It followed instructions only some of the time, and the same question could pass on one run and fail on the next. Adding more rules to the instructions made 4 answers worse. So the rules that matter most now run in code (Layer 3), and version 1 stays on the free model. **Decision: switch to Claude Haiku in MVP 2**, then rerun the test scripts to confirm it helps.
 
 ## Choosing the AI model
 

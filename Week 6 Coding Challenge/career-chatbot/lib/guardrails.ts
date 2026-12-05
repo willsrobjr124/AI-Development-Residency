@@ -137,6 +137,64 @@ export function shortenReply(reply: string, hasCards: boolean): string {
   return out.trim();
 }
 
+/**
+ * Splits a search into two topics when the person asks about two different things,
+ * like "My parents want me to do nursing but I like business." Both halves must say
+ * what the person wants or likes, so "a job that doesn't need college but pays okay"
+ * stays one search.
+ */
+export function splitTopics(query: string): string[] {
+  const wants = /\b(like|love|enjoy|want|into|interested|do|study|studying)\b/i;
+  const parts = query.split(/\s*,?\s*\b(?:but|or|versus|vs\.?)\b\s*/i).map((p) => p.trim()).filter((p) => p.split(/\s+/).length >= 2);
+  return parts.length === 2 && parts.every((p) => wants.test(p)) ? parts : [query];
+}
+
+/**
+ * Plain definitions of education words, from the BLS definitions in CONTEXT.
+ * The AI often uses a word like "bachelor's degree" without explaining it, even
+ * though the instructions ask it to.
+ */
+const TERM_EXPLANATIONS: [RegExp, string, RegExp][] = [
+  [/\bbachelor'?s degree\b/i, "A bachelor's degree is a college degree that usually takes at least 4 years of full-time study after high school [S2].", /4 years/i],
+  [/\bassociate'?s? degree\b/i, "An associate's degree is a college degree that usually takes at least 2 years of full-time study after high school [S2].", /2 years/i],
+  [/\bmaster'?s degree\b/i, "A master's degree usually takes 1 or 2 years of full-time study after a bachelor's degree [S2].", /1 or 2 years/i],
+  [/\bdoctoral or professional degree\b/i, "A doctoral or professional degree usually takes at least 3 years of full-time study after a bachelor's degree [S2].", /3 years/i],
+  [/\bpostsecondary nondegree award\b/i, "That's a certificate or award from a program after high school, not a degree [S2].", /certificate/i],
+  [/\bapprenticeship\b/i, 'In an apprenticeship, you learn a job by working with a sponsor and taking related classes at the same time [S2].', /sponsor|classes/i],
+];
+
+/** Explains the first education word in the reply, if the reply doesn't already. */
+export function explainFirstTerm(reply: string): string {
+  let first: { at: number; text: string } | null = null;
+  const straight = reply.replace(/’/g, "'"); // same length, so positions still line up
+  for (const [term, text, alreadyExplained] of TERM_EXPLANATIONS) {
+    const m = straight.match(term);
+    if (m?.index !== undefined && (!first || m.index < first.at) && !alreadyExplained.test(reply)) first = { at: m.index, text };
+  }
+  if (!first) return reply;
+  // Put the explanation right after the sentence that uses the word.
+  const end = reply.slice(first.at).search(/[.!?](\s|$)/);
+  if (end < 0) return reply;
+  const cut = first.at + end + 1;
+  return `${reply.slice(0, cut)} ${first.text}${reply.slice(cut)}`;
+}
+
+/**
+ * When someone asks how long training takes, we don't have that for each career,
+ * so the reply must point to the "Find training" link on the cards.
+ */
+export function addTrainingPointer(reply: string, message: string, hasCards: boolean): string {
+  if (!hasCards || !/\bhow long\b|\bhow many (years|months)\b/i.test(message) || /find training/i.test(reply)) return reply;
+  const pointer = 'The "Find training" link on each card shows programs and apprenticeships near you [S4].';
+  const paragraphs = reply.split(/\n\s*\n/);
+  const last = paragraphs[paragraphs.length - 1];
+  if (paragraphs.length > 1 && last.trim().endsWith('?')) {
+    paragraphs.splice(paragraphs.length - 1, 0, pointer);
+    return paragraphs.join('\n\n');
+  }
+  return `${reply}\n\n${pointer}`;
+}
+
 /** A reply that states numbers must carry at least one source tag. */
 export function hasSourceTagIfNeeded(reply: string): boolean {
   const statesNumbers = (reply.match(NUMBER_RE) ?? []).length > 0;

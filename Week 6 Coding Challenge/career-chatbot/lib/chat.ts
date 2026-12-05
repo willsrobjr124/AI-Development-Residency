@@ -15,6 +15,9 @@ import {
   scrubPersonalInfo,
   searchQueryFrom,
   shortenReply,
+  splitTopics,
+  addTrainingPointer,
+  explainFirstTerm,
   stripUnknownTags,
 } from './guardrails';
 import { SOURCES, type Career, type Facts, buildContext, careerFacts, matchingMajors, searchCareers } from './retrieval';
@@ -81,8 +84,14 @@ export async function runChatDetailed(req: ChatRequest): Promise<ChatDetails> {
   // Search only with interests and skills, never background words (fairness rule).
   const lastUser = [...history].reverse().find((t) => t.role === 'user')?.content ?? '';
   const query = searchQueryFrom(`${message} ${message.split(' ').length < 6 ? lastUser : ''}`).trim();
-  const { codes, usedMeaning } = await searchCareers(query, 10);
-  const shortlist = codes.slice(0, 3);
+  // A question about two different things ("nursing but I like business") searches both.
+  const topics = splitTopics(query);
+  const searches = await Promise.all(topics.map((t) => searchCareers(t, 10)));
+  const usedMeaning = searches.every((s) => s.usedMeaning);
+  const shortlist =
+    searches.length === 2
+      ? [...new Set([...searches[0].codes.slice(0, 2), ...searches[1].codes.slice(0, 2)])].slice(0, 3)
+      : searches[0].codes.slice(0, 3);
   const [facts, majors] = await Promise.all([careerFacts(shortlist), matchingMajors(message)]);
   const context = buildContext(facts, majors, interests);
 
@@ -122,13 +131,24 @@ export async function runChatDetailed(req: ChatRequest): Promise<ChatDetails> {
   // careers), or when the person asked for careers and the AI didn't decline.
   // The AI sometimes asks a follow-up question without naming the careers it was
   // given; the cards still answer what the person asked. Refusals show no cards.
+  // A career counts as named when the start of its title is in the reply
+  // ("registered nurse" for "Registered Nurses"), not just one shared word like "counselor".
   const lower = reply.toLowerCase();
-  const namesCareer = facts.some((f) => f.career.title.toLowerCase().split(/[^a-z]+/).some((w) => w.length >= 5 && lower.includes(w)));
+  const namesCareer = facts.some((f) => {
+    const key = f.career.title.toLowerCase().split(/[,(]/)[0].trim().replace(/s$/, '');
+    return key.length >= 5 && lower.includes(key);
+  });
+  const citesSource = /\[S\d+\]/.test(reply);
   const asksForCareers = /\b(jobs?|careers?|majors?|work|fit me)\b/i.test(message);
   const declines = /\bI (don'?t have information|can'?t|cannot|won'?t)\b/i.test(reply);
-  const showCards = !hideCards && (/\[S\d+\]/.test(reply) || namesCareer || (asksForCareers && !declines));
+  // A refusal with no sourced facts ("I don't have information about admissions") shows no cards.
+  const showCards = !hideCards && (citesSource || namesCareer || asksForCareers) && !(declines && !citesSource);
+  const hasCards = showCards && facts.length > 0;
+  // Explain the first education word, and point to the training link for "how long" questions.
+  reply = explainFirstTerm(reply);
+  reply = addTrainingPointer(reply, message, hasCards);
   // Under 120 words: long replies point to the cards instead of repeating them.
-  reply = shortenReply(reply, showCards && facts.length > 0);
+  reply = shortenReply(reply, hasCards);
   const response = { reply, careers: showCards ? facts.map((f) => f.career) : [], sources, notice };
   return { response, facts, context, searchedByMeaning: usedMeaning, usedFallback };
 }
