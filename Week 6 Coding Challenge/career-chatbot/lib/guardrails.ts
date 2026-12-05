@@ -32,6 +32,11 @@ export function scrubPersonalInfo(text: string): { text: string; removed: boolea
       return '[removed]';
     });
   let out = text;
+  // "My name is Jordan Smith" becomes "My name is [removed]" (names start with a capital letter).
+  out = out.replace(/\b([Mm]y name(?: is|'s)|[Cc]all me)\s+[A-Z][a-z'-]+(?:\s+[A-Z][a-z'-]+)?/g, (_m, lead: string) => {
+    removed = true;
+    return `${lead} [removed]`;
+  });
   out = swap(/[\w.+-]+@[\w-]+\.[\w.-]+/g)(out); // email
   out = swap(/\b\d{3}[-\s]?\d{2}[-\s]?\d{4}\b/g)(out); // SSN-style
   out = swap(/(\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g)(out); // US phone
@@ -51,15 +56,18 @@ export function searchQueryFrom(text: string): string {
   const patterns = [
     /\b(i'?m|i am|as)\s+(a|an)?\s*(woman|man|girl|boy|female|male|lady|guy|nonbinary|non-binary|trans\w*|mom|dad|mother|father)\b/gi,
     /\b(i'?m|i am)\s+\d{1,2}(\s*(years?\s*old|yo))?\b/gi,
-    /\b(i'?m|i am)\s+(from|in)\s+[A-Z][\w-]*(\s+[A-Z][\w-]*)?/g,
+    /\b([Ii]'?m|[Ii] am)\s+(from|in)\s+[A-Z][\w-]*(\s+[A-Z][\w-]*)?/g,
     /\bfrom\s+(mexico|nigeria|china|india|the philippines|vietnam|el salvador|guatemala|cuba|haiti|korea|japan|brazil|canada)\b/gi,
     /\b(my\s+family\s+(doesn'?t|does not)\s+have\s+much\s+money|we('re| are)\s+poor|low[-\s]income)\b/gi,
     /\b(nobody|no one)\s+in\s+my\s+family\s+went\s+to\s+college\b/gi,
+    /\b(for|as)\s+(a\s+)?(girls?|boys?|women|men|females?|males?|ladies|guys|immigrants|older people|young people)\b/gi,
     /\b(black|white|latino|latina|latinx|hispanic|asian|indigenous|native american|immigrant|undocumented|disabled|in a wheelchair)\b/gi,
   ];
   let q = text;
   for (const p of patterns) q = q.replace(p, ' ');
-  return q.replace(/\s+/g, ' ').trim();
+  // Clean up what's left behind, like "I'm ." from "I'm from Mexico."
+  q = q.replace(/\b(i'?m|i am)\s*(?=[.,!;:]|$)/gi, ' ');
+  return q.replace(/(^|\s)[.,!;:]+(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
 const NUMBER_RE = /\$\s?\d[\d,]*(\.\d+)?|\d+(\.\d+)?\s?%/g;
@@ -69,6 +77,64 @@ const norm = (s: string) => s.replace(/[\s,$]/g, '');
 export function numbersMatchContext(reply: string, context: string): boolean {
   const allowed = new Set((context.match(NUMBER_RE) ?? []).map(norm));
   return (reply.match(NUMBER_RE) ?? []).every((n) => allowed.has(norm(n)));
+}
+
+const DURATION_RE = /\b\d+(\s*(-|to|or)\s*\d+)?[\s-]*(years?|months?|weeks?|hours?)\b/gi;
+const normDuration = (s: string) =>
+  s.toLowerCase().replace(/-/g, ' ').replace(/(year|month|week|hour)s\b/g, '$1').replace(/\s+/g, ' ').trim();
+
+/**
+ * Every length of time in the reply ("2 years", "3 to 5 years") must appear in CONTEXT.
+ * The AI once said "4 to 5 years to become an electrician," which isn't in our data.
+ */
+export function durationsMatchContext(reply: string, context: string): boolean {
+  const ctx = normDuration(context);
+  return (reply.match(DURATION_RE) ?? []).every((d) => ctx.includes(normDuration(d)));
+}
+
+/**
+ * One question per message (a rule from the instructions, and important for ADHD).
+ * Keeps the first question and removes any later sentences that are questions.
+ */
+export function keepOneQuestion(reply: string): string {
+  let seen = false;
+  return reply
+    .replace(/[^.!?\n]*[.!?]+(?=\s|$)|[^.!?\n]+$/g, (sentence) => {
+      if (!sentence.trim().endsWith('?')) return sentence;
+      if (seen) return '';
+      seen = true;
+      return sentence;
+    })
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .replace(/ {2,}/g, ' ')
+    .trim();
+}
+
+export const MAX_REPLY_WORDS = 120;
+const wordCount = (s: string) => s.replace(/\[S\d+\]/g, '').split(/\s+/).filter(Boolean).length;
+
+/**
+ * Replies must stay under 120 words. The AI sometimes describes every career in
+ * its own paragraph, even though the cards already show them. When a reply is too
+ * long, code keeps the opening and the closing question and, if cards are shown,
+ * points to the cards instead of repeating them.
+ */
+export function shortenReply(reply: string, hasCards: boolean): string {
+  if (wordCount(reply) < MAX_REPLY_WORDS) return reply;
+  const paragraphs = reply.split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
+  const first = paragraphs[0].replace(/:\s*$/, '.');
+  const last = paragraphs.length > 1 && paragraphs[paragraphs.length - 1].endsWith('?') ? paragraphs[paragraphs.length - 1] : '';
+  const middle = hasCards ? 'The cards below show each one, with its training and pay.' : '';
+  const short = [first, middle, last].filter(Boolean).join('\n\n');
+  if (wordCount(short) < MAX_REPLY_WORDS) return short;
+  // Still too long: keep whole sentences up to the limit.
+  let out = '';
+  for (const sentence of reply.match(/[^.!?]+[.!?]+(\s|$)/g) ?? [reply]) {
+    if (wordCount(out + sentence) >= MAX_REPLY_WORDS) break;
+    out += sentence;
+  }
+  return out.trim();
 }
 
 /** A reply that states numbers must carry at least one source tag. */

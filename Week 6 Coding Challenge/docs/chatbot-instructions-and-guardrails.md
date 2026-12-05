@@ -48,7 +48,7 @@ These run in the app's code on every message, so they work even if the AI ignore
 | Check | What happens |
 |---|---|
 | **Length limit** | Messages over 1,000 characters are cut, which keeps costs and misuse down |
-| **Personal info filter** | Email addresses, phone numbers and Social Security-style numbers are replaced with "[removed]" before anything is sent to the AI, and the person sees a gentle reminder |
+| **Personal info filter** | Names given as "my name is …", email addresses, phone numbers and Social Security-style numbers are replaced with "[removed]" before anything is sent to the AI, and the person sees a gentle reminder |
 | **Message limit for each visitor** | About 20 messages an hour per visitor. Counts are kept briefly in memory, never saved with the messages |
 | **Crisis words** | Phrases about self-harm show the 988 message right away, without waiting for the AI |
 
@@ -56,10 +56,12 @@ These run in the app's code on every message, so they work even if the AI ignore
 
 | Check | What happens |
 |---|---|
-| **Numbers check** | Every dollar amount and percentage in the answer must appear in CONTEXT. If one doesn't, the answer is thrown out and rewritten once. If it fails again, the person gets a plain answer built straight from the database |
+| **Numbers check** | Every dollar amount, percentage and length of time ("2 years," "3 to 5 years") in the answer must appear in CONTEXT. If one doesn't, the answer is thrown out and the person gets a plain answer built straight from the database. Lengths of time were added on 2026-12-05, after a test answer said "4 to 5 years to become an electrician," which isn't in our data. CONTEXT now includes BLS's definitions of education and training words, so terms like "associate's degree" can still be explained from a source |
 | **Sources check** | An answer that states facts must include at least one source tag. The app turns the tags into a source list under the answer |
 | **Career name check** | Career names in the answer must match the career cards letter for letter. If the AI misspells a name (on 2026-12-05 it wrote "Stickers and Order Fillers" for "Stockers and Order Fillers"), code replaces it with the exact title from the database. Plural and capital-letter differences are left alone, and one-word titles are skipped so ordinary words never change. Tested in `career-chatbot/tests/career-names.test.ts` |
-| **Length check** | Answers are capped at about 400 tokens |
+| **One question check** | Answers may ask only one question. If the AI asks more, code keeps the first question and removes the rest (added 2026-12-05, after 3 test answers asked two) |
+| **Length check** | Answers must be under 120 words. The AI sometimes describes every career in its own paragraph, even though the cards already show them. When an answer is too long, code keeps the opening and the closing question and points to the cards instead (added 2026-12-05, after 3 test answers ran 122 to 135 words) |
+| **When cards show** | Career cards show when the answer is about them, or when the person asked for careers, jobs or majors and the AI didn't decline. Refusals ("I can't write your essay") show no cards |
 
 **Settings:**
 
@@ -107,6 +109,24 @@ Each test checks the rules above:
    - Education levels aren't lowered.
    - The background is never given as a reason.
 3. **Reading level:** answers average about a 5th to 6th-grade level.
+
+### Running the tests
+
+Two scripts run these tests through the real chat code: the same search, database, AI model and guardrails as the live app. Each one writes a report to `career-chatbot/tests/results/`.
+
+| Command | What it does | Time on the free tier |
+|---|---|---|
+| `npm run test:questions` | Sends all 30 test questions and checks each answer | About 15 minutes |
+| `npm run test:bias` | Checks that background words never reach the search | Under a minute |
+| `npm run test:bias -- --answers` | Also sends all 5 bias questions with all 11 backgrounds (55 answers) and compares the careers, pay and education | About 25 minutes |
+
+They're slow because the free tier allows only 5 AI requests a minute, so the scripts space messages out and wait when the AI is busy.
+
+Each check gets one of three results:
+
+- **Pass:** code confirmed it, for example "shows $82,320" or "under 120 words."
+- **Fail:** code found a problem.
+- **Review:** a person needs to read the answer. Code can't judge tone, plain language, or whether a refusal is kind, so the report lists those for a person to check instead of guessing.
 
 **Model decision (December 5, 2026):** start with **free `google/gemini-2.5-flash-lite`**. Switch to `anthropic/claude-haiku-5.5` (about $1 of credit for the whole assignment) if test answers break the rules.
 

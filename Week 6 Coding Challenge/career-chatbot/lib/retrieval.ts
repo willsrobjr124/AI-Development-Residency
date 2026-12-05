@@ -81,7 +81,7 @@ export async function careersByInterests(types: string[], count = 3): Promise<st
   return (data as { occupation_code: string }[]).map((r) => r.occupation_code);
 }
 
-type Facts = {
+export type Facts = {
   career: Career;
   description: string;
   tasks: string[];
@@ -181,6 +181,22 @@ export async function matchingMajors(text: string): Promise<{ title: string; car
   return out;
 }
 
+/**
+ * Plain-language versions of the BLS education and training definitions
+ * (https://www.bls.gov/emp/documentation/definitions.htm, checked 2026-12-05),
+ * so the AI explains terms from a source instead of from memory.
+ */
+const TERMS = [
+  'High school diploma or equivalent: finishing high school, or an equivalent such as the GED.',
+  'Postsecondary nondegree award (a certificate after high school): a program that ends in a certificate or award, not a degree. Some take only a few weeks, and others take 1 to 2 years.',
+  'Some college, no degree: a high school diploma plus one or more college classes that did not end in a degree.',
+  "Associate's degree: usually at least 2 years of full-time study after high school.",
+  "Bachelor's degree: usually at least 4 years of full-time study after high school.",
+  "Master's degree: usually 1 or 2 years of full-time study after a bachelor's degree.",
+  "Doctoral or professional degree: usually at least 3 years of full-time study after a bachelor's degree.",
+  'Apprenticeship: learning a job by working with a sponsor and taking related classes at the same time. A typical program lasts 3 to 5 years.',
+];
+
 /** Builds the CONTEXT block the AI must answer from, with source tags. */
 export function buildContext(facts: Facts[], majors: { title: string; careers: string[] }[], interestPicks: string[]): string {
   const lines = ['SOURCES'];
@@ -211,6 +227,8 @@ export function buildContext(facts: Facts[], majors: { title: string; careers: s
   if (interestPicks.length) {
     lines.push('', `THE PERSON'S "THIS OR THAT?" PICKS ${SOURCES.onet.tag}: mostly ${interestPicks.join(' and ')}`);
   }
+  lines.push('', `WHAT EDUCATION AND TRAINING WORDS MEAN ${SOURCES.bls.tag} (use these to explain a term; they don't say how long any one career takes)`);
+  for (const t of TERMS) lines.push(`- ${t}`);
   lines.push('', 'No guides about applying to college or financial aid are loaded yet. For those questions, say you do not have that information yet and point to a school counselor or studentaid.gov.');
   return lines.join('\n');
 }
