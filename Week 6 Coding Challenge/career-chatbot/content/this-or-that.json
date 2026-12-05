@@ -1,0 +1,60 @@
+{
+  "about": "'This or that?' pairs for the While you wait panel and the 'I don't know where to start' path. Each side is an O*NET example activity for one interest type, so every tap points to a real O*NET type. 15 pairs compare each of the 6 types with every other type exactly once. 'text' is plain-language wording; 'onet' is O*NET's original wording.",
+  "source": {
+    "id": "onet",
+    "files": ["Interests Illustrative Activities.txt", "Specific Interest Areas to Career Interest Types.txt", "Career Interest Type Keywords.txt"],
+    "credit": "Activities and interest types adapted from the O*NET 31.0 Database by USDOL/ETA, used under CC BY 4.0. Wording simplified for reading ease."
+  },
+  "scoring": {
+    "tap": "+1 to the chosen side's type",
+    "both": "+0.5 to each type",
+    "skip": "no change",
+    "use": "After 3 or more taps, the top 1 or 2 types are used to re-rank careers by their O*NET interest scores (occupation_interests). Answers stay in this conversation only and are never saved.",
+    "ui_rules": [
+      "Always offer 'Both' and 'Skip'",
+      "No timer, no score, no points, no streaks",
+      "Show at most one pair at a time",
+      "After the taps, show the result in plain words, then offer careers"
+    ]
+  },
+  "types": {
+    "Realistic":     { "plain": "Hands-on",        "describe": "You like working with your hands, tools, machines, plants or animals." },
+    "Investigative": { "plain": "Curious",         "describe": "You like figuring things out: research, science, facts and solving problems." },
+    "Artistic":      { "plain": "Creative",        "describe": "You like creating and expressing ideas: art, music, writing, design and media." },
+    "Social":        { "plain": "Helping",         "describe": "You like helping, teaching, guiding and caring for people." },
+    "Enterprising":  { "plain": "Leading",         "describe": "You like leading, selling, persuading and running things." },
+    "Conventional":  { "plain": "Organizing",      "describe": "You like organizing information, following clear steps and paying attention to detail." }
+  },
+  "pairs": [
+    { "id": 1,  "a": { "type": "Realistic",     "text": "Repair home appliances",              "onet": "Repair household appliances." },
+                "b": { "type": "Investigative", "text": "Work in a science lab",               "onet": "Work in a biology lab." } },
+    { "id": 2,  "a": { "type": "Realistic",     "text": "Build kitchen cabinets",              "onet": "Build kitchen cabinets." },
+                "b": { "type": "Artistic",      "text": "Draw pictures",                       "onet": "Draw pictures." } },
+    { "id": 3,  "a": { "type": "Realistic",     "text": "Grow and harvest crops",              "onet": "Plant, cultivate, and harvest crops." },
+                "b": { "type": "Social",        "text": "Teach a class",                       "onet": "Teach a high school class." } },
+    { "id": 4,  "a": { "type": "Realistic",     "text": "Fix motors and engines",              "onet": "Repair motors and generators." },
+                "b": { "type": "Enterprising",  "text": "Start your own business",             "onet": "Start your own business." } },
+    { "id": 5,  "a": { "type": "Realistic",     "text": "Build furniture",                     "onet": "Build and finish furniture." },
+                "b": { "type": "Conventional",  "text": "Keep shipping records",               "onet": "Keep shipping and receiving records." } },
+    { "id": 6,  "a": { "type": "Investigative", "text": "Find better ways to predict the weather", "onet": "Develop a way to better predict the weather." },
+                "b": { "type": "Artistic",      "text": "Make music",                          "onet": "Compose or arrange music." } },
+    { "id": 7,  "a": { "type": "Investigative", "text": "Study ways to clean up polluted water", "onet": "Study ways to reduce water pollution." },
+                "b": { "type": "Social",        "text": "Help people through hard times",      "onet": "Help people with personal or emotional problems." } },
+    { "id": 8,  "a": { "type": "Investigative", "text": "Help create a new medicine",          "onet": "Develop a new medicine." },
+                "b": { "type": "Enterprising",  "text": "Manage a team at a big company",      "onet": "Manage a department within a large company." } },
+    { "id": 9,  "a": { "type": "Investigative", "text": "Figure out what a mystery substance is made of", "onet": "Investigate the chemical composition of an unknown substance." },
+                "b": { "type": "Conventional",  "text": "Build a spreadsheet",                 "onet": "Develop a spreadsheet using computer software." } },
+    { "id": 10, "a": { "type": "Artistic",      "text": "Write stories or plays",              "onet": "Write books or plays." },
+                "b": { "type": "Social",        "text": "Help people plan their careers",      "onet": "Give career guidance to people." } },
+    { "id": 11, "a": { "type": "Artistic",      "text": "Make special effects for movies",     "onet": "Create special effects for movies." },
+                "b": { "type": "Enterprising",  "text": "Sell a new clothing line",            "onet": "Market a new line of clothing." } },
+    { "id": 12, "a": { "type": "Artistic",      "text": "Take and print art photos",           "onet": "Create photography art prints." },
+                "b": { "type": "Conventional",  "text": "Run payroll so people get paid",      "onet": "Prepare employee payroll." } },
+    { "id": 13, "a": { "type": "Social",        "text": "Help people plan a special event",    "onet": "Help individuals plan special events." },
+                "b": { "type": "Enterprising",  "text": "Convince customers to try a new product", "onet": "Persuade customers to buy a new product." } },
+    { "id": 14, "a": { "type": "Social",        "text": "Support people with special needs",   "onet": "Assist people with special needs." },
+                "b": { "type": "Conventional",  "text": "Keep a company's money records",      "onet": "Keep accounting records for a company." } },
+    { "id": 15, "a": { "type": "Enterprising",  "text": "Lead a group of people",              "onet": "Manage an organization or group of people." },
+                "b": { "type": "Conventional",  "text": "Track supplies with a handheld scanner", "onet": "Inventory supplies using a handheld computer." } }
+  ]
+}

@@ -111,6 +111,11 @@ These are defined by the problem people face, not by age or income.
   - Plain language, written for a 5th-grade reading level.
   - Large tap targets, works with a keyboard and a screen reader, and has calm motion.
   - Text size and font choices informed by the Readability Jig.
+- **"While you wait" panel:**
+  - When the AI is busy, the message waits in line and sends on its own.
+  - Meanwhile, the person can answer "This or that?" interest questions that improve their results.
+  - It uses app content and database lookups only, with no AI calls, no timers and no points.
+  - "Careers from your words" and "Words to know" come later.
 - **Save my plan:** a simple summary the person can copy, so nothing has to be remembered.
 
 ### 7.3 Technology
