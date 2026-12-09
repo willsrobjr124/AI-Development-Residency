@@ -35,6 +35,7 @@ Run these in order for each feature. Design files live in `ADHDbudget-App/.desig
 - **`engineer`** ((@_@) Engineer): ask it for a technical review before building a feature or when a spec changes. It checks feasibility, effort, challenges, performance and open questions. It reads and runs commands but does not write code.
 - **`executive`** ((ಠ_ಠ) Executive, Strategic Communication Specialist): ask it to turn technical updates into executive summaries, frame work for the instructor and stakeholders, write business cases, or advise on stakeholder alignment. It reads and runs commands but does not write code.
 - **`a11y-reviewer`**: ask it to critique mockups and screens against WCAG 2.2 AA before a design is approved, and to audit UI components after they are built. It reports issues and fixes but does not change files.
+- **Five ADHD persona subagents** (`persona-01-marcus-avoider` to `persona-05-sam-abandoner`): simulated users for synthetic usability tests. Run them with `/user-test <screen or URL> --scenario=<name>` (all five in parallel) or `/interview-persona <persona> <screen>` (one-on-one). Follow the `persona-testing` skill: their answers are leads for real tests with adults with ADHD, never a substitute, and reports are saved in `docs/user-testing/` labeled as synthetic.
 
 ## When design skills disagree
 
