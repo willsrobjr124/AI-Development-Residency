@@ -72,7 +72,7 @@ export async function runChat(req: ChatRequest): Promise<ChatResponse> {
 export async function runChatDetailed(req: ChatRequest): Promise<ChatDetails> {
   const raw = cleanInput(req.message);
   const { text: message, removed } = scrubPersonalInfo(raw);
-  const notice = removed ? "I removed contact details from your message. You don't need to share personal information here." : undefined;
+  const notice = removed ? "I removed personal details from your message. You don't need to share personal information here." : undefined;
   const sources = Object.values(SOURCES).map(({ tag, name, url }) => ({ tag, name, url }));
 
   if (isCrisis(message)) {

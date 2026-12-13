@@ -17,8 +17,8 @@ People come to this app unsure about their future, and some are students under 1
 
 The AI runs at an outside provider through the Vercel AI Gateway, so anything sent there leaves our control.
 
-- `scrubPersonalInfo()` in `lib/guardrails.ts` runs on the new message **and on every history turn** before the AI call. It removes names after "my name is" or "call me", email addresses, phone numbers, Social Security-style numbers, card numbers and street addresses, replacing each with `[removed]`.
-- When something is removed, the reply carries a gentle notice: "I removed contact details from your message. You don't need to share personal information here."
+- `scrubPersonalInfo()` in `lib/guardrails.ts` runs on the new message **and on every history turn** before the AI call. It removes names after "my name is", "I'm", "I go by" or "call me" (with a list of everyday words that aren't names), email addresses (including ones spelled out with "at" and "dot"), social media handles, US and international phone numbers, student and other ID numbers, Social Security-style numbers, card numbers and street addresses, replacing each with `[removed]`.
+- When something is removed, the reply carries a gentle notice: "I removed personal details from your message. You don't need to share personal information here."
 - Background details (gender, age, race, where someone is from, family income) are removed from the **search** by `searchQueryFrom()` so suggestions come only from interests and skills (the fairness rule, tested by `tests/bias-test.json`).
 - Every new kind of scrubbing gets a test in `tests/guardrails.test.ts`, including a test that ordinary words are left alone.
 - Use AI Gateway providers and models that don't train on API data; check this when changing `CHAT_MODEL` or `EMBEDDING_MODEL`, and note the provider in the privacy notice.

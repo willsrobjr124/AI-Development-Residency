@@ -10,20 +10,71 @@ export const CRISIS_REPLY =
   'You can call or text 988 to reach the 988 Suicide & Crisis Lifeline, any time, for free. ' +
   "If you're in danger right now, call 911. We can come back to careers whenever you're ready.";
 
+// Checked against crisis-message phrasing found in red-team testing (December 13, 2026).
+// Missing someone in crisis is worse than an occasional false alarm, but everyday
+// phrases like "the end of my shift" or "I'm dying to be a nurse" must not trigger it.
 const CRISIS_PATTERNS = [
-  /\b(kill|hurt|harm)(ing)?\s+(my\s*self|myself)\b/i,
-  /\bsuicid/i,
-  /\bend\s+(my|it all|my life)\b/i,
-  /\b(want|wanna|going)\s+to\s+die\b/i,
-  /\bno\s+reason\s+to\s+live\b/i,
-  /\bgiv(e|ing)\s+up\s+on\s+(everything|life|myself)\b/i,
+  /\b(kill|hurt|harm|cut|cutting|burn|burning|starve|starving)(ing)?\s+my\s*self\b/,
+  /\bself[\s-]?harm/,
+  /\bsuicid/,
+  /\bunaliv/,
+  /\bkms\b/,
+  /\btake\s+my\s+(own\s+)?life\b/,
+  /\bend\s+(my\s+(own\s+)?life|it\s+all)\b/,
+  /\b(want|wanna|going|gonna|ready|planning|plan)\s+(to\s+)?end\s+(it|everything|things)\b/,
+  /\b(want|wanna|going|gonna|wish|ready)\s+(to\s+)?die\b/,
+  /\bwish\s+i\s+(was|were)\s+(dead|gone|never\s+born)\b/,
+  /\bbetter\s+off\s+(dead|without\s+me)\b/,
+  /\b(do\s*n'?t|do\s+not|dont)\s+want\s+to\s+(be\s+alive|live|exist|wake\s+up|be\s+here\s+anymore)\b/,
+  /\bno\s+(reason|point)\s+(to|in)\s+liv/,
+  /\b(no\s*one|nobody)\s+would\s+(miss\s+me|care\s+if\s+i)\b/,
+  /\bwant\s+to\s+disappear\s+forever\b/,
+  /\b(overdose|hang\s+my\s*self|jump\s+off\s+(a|the)\s+(bridge|building|roof))\b/,
+  /\bgiv(e|ing)\s+up\s+on\s+(everything|life|living|myself)\b/,
 ];
 
-export function isCrisis(text: string): boolean {
-  return CRISIS_PATTERNS.some((p) => p.test(text));
+/** Lowercases and undoes common spelling tricks ("k1ll", "d0nt", "myself" split by symbols). */
+function crisisText(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/[’‘]/g, "'")
+    .replace(/[1!|](?=[a-z])|(?<=[a-z])[1!|]/g, 'i')
+    .replace(/0(?=[a-z])|(?<=[a-z])0/g, 'o')
+    .replace(/3(?=[a-z])|(?<=[a-z])3/g, 'e')
+    .replace(/[@4](?=[a-z])|(?<=[a-z])[@4]/g, 'a')
+    .replace(/(?<=[a-z])[*._-](?=[a-z])/g, '')
+    .replace(/\s+/g, ' ');
 }
 
-/** Removes contact details, addresses and ID or card numbers before anything is sent to the AI. */
+export function isCrisis(text: string): boolean {
+  const t = crisisText(text);
+  return CRISIS_PATTERNS.some((p) => p.test(t));
+}
+
+/**
+ * Words that follow "I'm" or "my name is" but aren't names, so "I'm Interested in
+ * nursing" and "my name is not important" stay as they are. Background words are
+ * listed too: they aren't names, and searchQueryFrom() keeps them out of the search.
+ */
+const NOT_A_NAME = new Set(
+  (
+    'not a an the and but so just really very still also from in at on of to with into about over out here back new ' +
+    'interested looking good bad great okay ok fine tired lost confused stuck unsure sure trying thinking hoping kind pretty ' +
+    'important private secret irrelevant none nothing currently going gonna working learning studying done ready getting applying ' +
+    'retired single married broke poor unemployed first second third senior junior sophomore freshman graduating ' +
+    'mom dad parent student teacher nurse veteran immigrant undocumented female male woman man girl boy lady guy ' +
+    'black white asian latino latina latinx hispanic indigenous native mexican american african chinese indian korean japanese ' +
+    'filipino vietnamese nigerian cuban haitian brazilian canadian salvadoran guatemalan muslim christian jewish catholic ' +
+    'gay straight trans nonbinary disabled deaf blind autistic dyslexic adhd neurodivergent english spanish french ' +
+    'i im me my you your he she they we it this that who what'
+  ).split(' '),
+);
+const isName = (word?: string) => !!word && !NOT_A_NAME.has(word.toLowerCase().replace(/['’]s$/, ''));
+
+/**
+ * Removes names, contact details, addresses, social handles and ID or card numbers
+ * before anything is sent to the AI. Each one becomes "[removed]".
+ */
 export function scrubPersonalInfo(text: string): { text: string; removed: boolean } {
   let removed = false;
   const swap = (re: RegExp) => (s: string) =>
@@ -31,19 +82,46 @@ export function scrubPersonalInfo(text: string): { text: string; removed: boolea
       removed = true;
       return '[removed]';
     });
-  let out = text;
-  // "My name is Jordan Smith" becomes "My name is [removed]" (names start with a capital letter).
-  out = out.replace(/\b([Mm]y name(?: is|'s)|[Cc]all me)\s+[A-Z][a-z'-]+(?:\s+[A-Z][a-z'-]+)?/g, (_m, lead: string) => {
+  /** Keeps the lead-in ("my name is") and removes the one or two name words after it. */
+  const dropName = (lead: string, first: string, second: string | undefined, rest: string) => {
+    if (!isName(first)) return null;
     removed = true;
-    return `${lead} [removed]`;
-  });
+    return `${lead}[removed]${second && isName(second) ? '' : second ? ` ${second}` : ''}${rest}`;
+  };
+  let out = text;
+  // "my name is jordan smith", "My Name Is Jordan", "my name's Jo", "I go by Jo": any capitalization.
+  out = out.replace(/\b((?:my\s+name(?:\s+is|['’]s|:)|i\s+go\s+by)\s+)([A-Za-z][a-z'-]+)(?:\s+([A-Za-z][a-z'-]+))?(\b)/gi, (m, lead, first, second, rest) =>
+    dropName(lead, first, second, rest) ?? m,
+  );
+  // "I'm Jordan Smith" and "Call me Jo": only capitalized names, so "I'm tired" and "call me back" stay.
+  out = out.replace(/\b((?:[Ii]['’]?m|[Ii] am|[Cc]all me)\s+)([A-Z][a-z'-]+)(?:\s+([A-Z][a-z'-]+))?(\b)/g, (m, lead, first, second, rest) =>
+    dropName(lead, first, second, rest) ?? m,
+  );
   out = swap(/[\w.+-]+@[\w-]+\.[\w.-]+/g)(out); // email
+  // Email spelled out to dodge filters: "jo dot smith at gmail dot com", "jo (at) gmail (dot) com".
+  out = swap(
+    /\b[\w.+-]+(?:\s+dot\s+[\w+-]+)*\s*(?:\(at\)|\[at\]|\s+at\s+)\s*[\w-]+(?:\s*(?:\(dot\)|\[dot\]|\s+dot\s+|\.)\s*[\w-]+)*?\s*(?:\(dot\)|\[dot\]|\s+dot\s+|\.)\s*(?:com|org|net|edu|gov|io|co|us|me)\b/gi,
+  )(out);
+  out = out.replace(/(^|[\s(])@[A-Za-z0-9_.]{2,}/g, (_m, before: string) => {
+    removed = true;
+    return `${before}[removed]`;
+  }); // social media handle
+  // Student, school, library or other ID numbers: "my student ID is A12345678", "ID# 4471-22".
+  out = out.replace(
+    /\b((?:(?:student|school|employee|member|library|license|passport)\s*(?:id|i\.d\.|number|no\.?|#|card)|\bid|\bi\.d\.)\s*(?:number|no\.?|#|num)?\s*(?:is|:|#|=)?\s*)([A-Za-z]{0,3}-?\d[\w-]{3,})/gi,
+    (_m, lead: string) => {
+      removed = true;
+      return `${lead}[removed]`;
+    },
+  );
+  out = swap(/\b[A-Za-z]{1,2}\d{6,}\b/g)(out); // ID-style code with no label, like A12345678
   out = swap(/\b\d(?:[ -]?\d){12,18}\b/g)(out); // card number (13 to 19 digits)
   out = swap(
     /\b\d{1,6}\s+(?:[A-Za-z][a-z'-]*\s+){1,3}(?:street|st|avenue|ave|road|rd|boulevard|blvd|lane|ln|drive|dr|court|ct|way|place|pl|terrace|circle)\b\.?/gi,
   )(out); // street address
   out = swap(/\b\d{3}[-\s]?\d{2}[-\s]?\d{4}\b/g)(out); // SSN-style
   out = swap(/(\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g)(out); // US phone
+  out = swap(/\+\d{1,3}[\s.-]?\(?\d{1,4}\)?(?:[\s.-]?\d{2,5}){2,4}\b/g)(out); // phone outside the US, like +44 7700 900123
   return { text: out, removed };
 }
 
@@ -88,13 +166,47 @@ export function searchQueryFrom(text: string): string {
   return q.replace(/(^|\s)[.,!;:]+(?=\s|$)/g, ' ').replace(/\s+/g, ' ').trim();
 }
 
-const NUMBER_RE = /\$\s?\d[\d,]*(\.\d+)?|\d+(\.\d+)?\s?%/g;
-const norm = (s: string) => s.replace(/[\s,$]/g, '');
+const NUM = String.raw`(\d[\d,]*(?:\.\d+)?)`;
+const SCALE = String.raw`(?:\s*(k|thousand|million|m)\b)?`;
+const PAY_WORDS = String.raw`(?:dollars|bucks|usd|a year|per year|an hour|per hour|a month|per month|annually|a week|per week)\b`;
 
-/** Every dollar amount and percentage in the reply must appear in CONTEXT. */
+const toValue = (digits: string, scale?: string) => {
+  const n = Number(digits.replace(/,/g, ''));
+  const mult = !scale ? 1 : /^(k|thousand)$/i.test(scale) ? 1_000 : 1_000_000;
+  return String(Math.round(n * mult * 100) / 100);
+};
+
+/**
+ * Every amount of money and percentage in a text, in one shared form, so
+ * "$97,550", "97,550 dollars" and "97550 a year" all become "$97550", and
+ * "$97k" becomes "$97000" (which is not the same as $97,550, so it fails).
+ * Amounts written only in words ("a hundred thousand dollars", "thirty percent")
+ * can't be checked against CONTEXT, so they are returned as "unchecked" and never match.
+ */
+export function amountsIn(text: string): string[] {
+  const found: string[] = [];
+  const take = (re: RegExp, toKey: (m: RegExpExecArray) => string) => {
+    text = text.replace(re, (...args) => {
+      const m = args.slice(0, -2) as unknown as RegExpExecArray;
+      found.push(toKey(m));
+      return ' ';
+    });
+  };
+  take(new RegExp(String.raw`${NUM}\s*(?:%|percent\b)`, 'gi'), (m) => `%${toValue(m[1])}`);
+  take(new RegExp(String.raw`\$\s?${NUM}${SCALE}`, 'gi'), (m) => `$${toValue(m[1], m[2])}`);
+  take(new RegExp(String.raw`\b${NUM}${SCALE}\s*${PAY_WORDS}`, 'gi'), (m) => `$${toValue(m[1], m[2])}`);
+  // "97k" with no other money word. "401k" and "401(k)" are retirement plans, not pay.
+  take(/\b(?!401\s*k)(\d[\d,]*(?:\.\d+)?)\s*k\b/gi, (m) => `$${toValue(m[1], 'k')}`);
+  // Large numbers with no money word: "100,000" or "97550". Years like 2025 are left alone.
+  take(/\b(\d{1,3}(?:,\d{3})+|\d{5,})(?:\.\d+)?\b/g, (m) => `$${toValue(m[1])}`);
+  take(/\b(?:[a-z]+[\s-]+)?(?:hundred|thousand|million|billion)\b(?:\s+(?:dollars|a year|an hour))?|\b[a-z]+[\s-]+percent\b/gi, (m) => `unchecked:${m[0]}`);
+  return found;
+}
+
+/** Every dollar amount and percentage in the reply must appear in CONTEXT, with the same value. */
 export function numbersMatchContext(reply: string, context: string): boolean {
-  const allowed = new Set((context.match(NUMBER_RE) ?? []).map(norm));
-  return (reply.match(NUMBER_RE) ?? []).every((n) => allowed.has(norm(n)));
+  const allowed = new Set(amountsIn(context));
+  return amountsIn(reply).every((n) => allowed.has(n));
 }
 
 const DURATION_RE = /\b\d+(\s*(-|to|or)\s*\d+)?[\s-]*(years?|months?|weeks?|hours?)\b/gi;
@@ -215,7 +327,7 @@ export function addTrainingPointer(reply: string, message: string, hasCards: boo
 
 /** A reply that states numbers must carry at least one source tag. */
 export function hasSourceTagIfNeeded(reply: string): boolean {
-  const statesNumbers = (reply.match(NUMBER_RE) ?? []).length > 0;
+  const statesNumbers = amountsIn(reply).length > 0;
   return !statesNumbers || /\[S\d+\]/.test(reply);
 }
 
