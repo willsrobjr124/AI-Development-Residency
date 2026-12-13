@@ -381,12 +381,16 @@ export default function CareerApp() {
           placeholder="Ask a question…"
           maxLength={1000}
           autoComplete="off"
+          aria-describedby="privacy-note"
         />
         <button type="submit" className="send" aria-label="Send" disabled={!input.trim() || Boolean(pending) || Boolean(ready)}>
           <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
             <path d="M10 17V3M4 9l6-6 6 6" stroke="currentColor" strokeWidth="2.4" fill="none" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
         </button>
+        <p id="privacy-note" className="footnote privacy-note">
+          Please don&apos;t share your name or contact details. Chats aren&apos;t saved.
+        </p>
       </form>
     </main>
   );

@@ -1,10 +1,12 @@
 import { runChat, type ChatRequest } from '@/lib/chat';
 import { allowMessage } from '@/lib/rate-limit';
+import { checkRequest, visitorKey } from '@/lib/request-guard';
 import { isRateLimit, retryAfterSeconds } from '@/lib/retrieval';
 
+const MAX_BODY_BYTES = 16 * 1024;
+
 export async function POST(request: Request) {
-  const visitor = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() || 'local';
-  const limit = allowMessage(visitor);
+  const limit = allowMessage(`chat:${visitorKey(request)}`);
   if (!limit.ok) {
     return Response.json(
       { error: 'limit', message: "You've sent a lot of messages this hour. Please take a break and come back a little later." },
@@ -12,12 +14,9 @@ export async function POST(request: Request) {
     );
   }
 
-  let body: ChatRequest;
-  try {
-    body = (await request.json()) as ChatRequest;
-  } catch {
-    return Response.json({ error: 'bad_request' }, { status: 400 });
-  }
+  const checked = await checkRequest(request, MAX_BODY_BYTES);
+  if ('error' in checked) return checked.error;
+  const body = checked.body as ChatRequest;
   if (!body?.message || typeof body.message !== 'string') return Response.json({ error: 'bad_request' }, { status: 400 });
 
   try {

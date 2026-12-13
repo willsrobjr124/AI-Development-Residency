@@ -11,6 +11,7 @@ import {
   hasSourceTagIfNeeded,
   isCrisis,
   keepOneQuestion,
+  safeHistory,
   numbersMatchContext,
   scrubPersonalInfo,
   searchQueryFrom,
@@ -19,6 +20,7 @@ import {
   addTrainingPointer,
   explainFirstTerm,
   stripUnknownTags,
+  type Turn,
 } from './guardrails';
 import { SOURCES, type Career, type Facts, buildContext, careerFacts, matchingMajors, searchCareers } from './retrieval';
 
@@ -38,7 +40,7 @@ const START_LABEL: Record<Start, string> = {
   career_switcher: '"I want to switch careers"',
 };
 
-export type Turn = { role: 'user' | 'assistant'; content: string };
+export type { Turn };
 export type ChatRequest = { message: string; history?: Turn[]; start?: Start; interests?: string[] };
 export type ChatResponse = {
   reply: string;
@@ -78,8 +80,8 @@ export async function runChatDetailed(req: ChatRequest): Promise<ChatDetails> {
     return { response, facts: [], context: '', searchedByMeaning: false, usedFallback: false };
   }
 
-  const interests = (req.interests ?? []).filter((i) => RIASEC.includes(i)).slice(0, 2);
-  const history = (req.history ?? []).slice(-6).map((t) => ({ role: t.role, content: scrubPersonalInfo(cleanInput(t.content)).text }));
+  const interests = (Array.isArray(req.interests) ? req.interests : []).filter((i) => RIASEC.includes(i)).slice(0, 2);
+  const history = safeHistory(req.history);
 
   // Search only with interests and skills, never background words (fairness rule).
   const lastUser = [...history].reverse().find((t) => t.role === 'user')?.content ?? '';
@@ -95,7 +97,7 @@ export async function runChatDetailed(req: ChatRequest): Promise<ChatDetails> {
   const [facts, majors] = await Promise.all([careerFacts(shortlist), matchingMajors(message)]);
   const context = buildContext(facts, majors, interests);
 
-  const start = req.start ? `The person chose the starting point ${START_LABEL[req.start]}.\n\n` : '';
+  const start = req.start && Object.hasOwn(START_LABEL, req.start) ? `The person chose the starting point ${START_LABEL[req.start]}.\n\n` : '';
   const { text } = await generateText({
     model: CHAT_MODEL,
     system: getSystemPrompt(),

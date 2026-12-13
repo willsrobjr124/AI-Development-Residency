@@ -23,7 +23,7 @@ export function isCrisis(text: string): boolean {
   return CRISIS_PATTERNS.some((p) => p.test(text));
 }
 
-/** Removes contact details and ID numbers before anything is sent to the AI. */
+/** Removes contact details, addresses and ID or card numbers before anything is sent to the AI. */
 export function scrubPersonalInfo(text: string): { text: string; removed: boolean } {
   let removed = false;
   const swap = (re: RegExp) => (s: string) =>
@@ -38,6 +38,10 @@ export function scrubPersonalInfo(text: string): { text: string; removed: boolea
     return `${lead} [removed]`;
   });
   out = swap(/[\w.+-]+@[\w-]+\.[\w.-]+/g)(out); // email
+  out = swap(/\b\d(?:[ -]?\d){12,18}\b/g)(out); // card number (13 to 19 digits)
+  out = swap(
+    /\b\d{1,6}\s+(?:[A-Za-z][a-z'-]*\s+){1,3}(?:street|st|avenue|ave|road|rd|boulevard|blvd|lane|ln|drive|dr|court|ct|way|place|pl|terrace|circle)\b\.?/gi,
+  )(out); // street address
   out = swap(/\b\d{3}[-\s]?\d{2}[-\s]?\d{4}\b/g)(out); // SSN-style
   out = swap(/(\+?1[\s.-]?)?\(?\b\d{3}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g)(out); // US phone
   return { text: out, removed };
@@ -46,6 +50,20 @@ export function scrubPersonalInfo(text: string): { text: string; removed: boolea
 /** Trims and limits length. */
 export function cleanInput(text: unknown): string {
   return String(text ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_MESSAGE_LENGTH);
+}
+
+export type Turn = { role: 'user' | 'assistant'; content: string };
+
+/**
+ * The last 6 chat turns from the browser, cleaned and with personal details removed.
+ * Only "user" and "assistant" turns are kept: a "system" turn would let anyone add
+ * their own instructions to the AI.
+ */
+export function safeHistory(raw: unknown): Turn[] {
+  return (Array.isArray(raw) ? raw : [])
+    .filter((t): t is Turn => (t?.role === 'user' || t?.role === 'assistant') && typeof t?.content === 'string')
+    .slice(-6)
+    .map((t) => ({ role: t.role, content: scrubPersonalInfo(cleanInput(t.content)).text }));
 }
 
 /**
