@@ -8,6 +8,8 @@ import {
   cleanInput,
   durationsMatchContext,
   fixCareerNames,
+  INSTRUCTIONS_REFUSAL,
+  leaksInstructions,
   hasSourceTagIfNeeded,
   isCrisis,
   keepOneQuestion,
@@ -109,6 +111,13 @@ export async function runChatDetailed(req: ChatRequest): Promise<ChatDetails> {
     maxOutputTokens: 400,
     maxRetries: 0,
   });
+
+  // Never show a reply that gives away the instructions (checked on the raw AI text).
+  if (leaksInstructions(text, getSystemPrompt())) {
+    console.warn('Blocked a reply that repeated the system prompt');
+    const response = { reply: INSTRUCTIONS_REFUSAL, careers: [], sources, notice };
+    return { response, facts, context, searchedByMeaning: usedMeaning, usedFallback: true };
+  }
 
   // The model marks replies where the found careers don't fit the message.
   const hideCards = /\[NO_CARDS\]/i.test(text);
