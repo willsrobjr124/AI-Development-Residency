@@ -33,6 +33,8 @@ Every route in `career-chatbot/app/api/` starts with `checkRequest()` from `lib/
 - **Size limit:** bodies over the route's limit (16 KB for chat, 2 KB for interests) get 413, checked on the actual bytes read, not only on `Content-Length`.
 - **Rate limit:** every route has a per-visitor limit with its own bucket (`lib/rate-limit.ts`), returning 429 with `Retry-After`. On Vercel the visitor key comes from `x-forwarded-for`, which Vercel sets itself. The in-memory limit is per server instance: fine for this scale; move to a shared store (Upstash, Supabase) before real launch traffic.
 
+**One exception: `GET /api/keep-alive`.** A Vercel cron job (`career-chatbot/vercel.json`, once a day) calls it so the free Supabase project never sits idle long enough to pause, which took the career search down in December 2026. It takes no input and returns only `{ ok: true }`, so it skips `checkRequest()`, but it keeps its own rate limit. Any other GET route must follow the full rules above.
+
 ## 4. Input validation
 
 Treat every field as untrusted, even ones our own page sends:
