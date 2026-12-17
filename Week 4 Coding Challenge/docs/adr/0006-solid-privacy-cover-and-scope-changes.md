@@ -17,7 +17,7 @@ Three smaller choices changed the original plan while building.
 
 - Privacy is stronger, but screenshots need a setting.
 - The written animation rule changed to match.
-- Requirement 3 now refers to the reduced MVP #1 list. The original Week 2 scope is larger, and the instructor has been asked to confirm this.
+- Requirement 3 now refers to the reduced MVP #1 list. The original Week 2 scope is larger, and the instructor accepted the smaller version.
 
 ## Alternatives considered
 

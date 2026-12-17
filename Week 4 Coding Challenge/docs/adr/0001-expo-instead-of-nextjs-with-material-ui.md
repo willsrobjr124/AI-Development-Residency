@@ -1,6 +1,6 @@
 # ADR 0001: Expo instead of Next.js with Material UI
 
-- **Status:** Accepted, pending instructor confirmation
+- **Status:** Accepted, and confirmed by the instructor
 - **Date:** November 7, 2026
 
 ## Context
@@ -14,7 +14,7 @@ Keep the Expo app (React Native, TypeScript, Expo Router) and its own design sys
 ## Consequences
 
 - One codebase runs on Android and on the web.
-- Requirements 4 and 5 (Next.js and Material UI) are not met. This is a known gap, and the instructor has been asked to confirm it is acceptable.
+- Requirements 4 and 5 (Next.js and Material UI) are not met. This is a known gap, and the instructor accepted it.
 - The design system follows the Figma file and the ADHD rules, not Material Design.
 - The money math is plain TypeScript, so it could move to a Next.js app later if needed.
 
