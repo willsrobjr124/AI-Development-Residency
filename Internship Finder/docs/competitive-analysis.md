@@ -97,16 +97,16 @@ Start with **arts, humanities and social sciences**, plus three groups that also
 ## How sure we are
 
 - Competitor sizes are the companies' own claims.
-- Handshake complaints come from app-store and Trustpilot reviews, which attract unhappy users. We read summaries of them, not the full reviews.
+- Handshake complaints come from app-store and Trustpilot reviews, which attract unhappy users. We later read a sample of the App Store reviews directly. The app is rated 4.9 out of 5 overall.
 - We left out a Kent State student magazine survey that is harshly critical of Handshake. Its percentages suggest only about 14 people answered.
 - "We found none" means none in a one-day search.
-- Sources 2 and 3 were read as search summaries. Open the originals before quoting them in an application.
+- The figures from source 3 were checked in the original report. The 60% figure from source 2 was too. Check the other source 2 figures before quoting them.
 
 ## Sources
 
 1. [Strada, From College to Career (2023)](https://www.strada.org/reports/from-college-to-career-students-internship-expectations-and-experiences)
 2. [University of Wisconsin–Madison, Five obstacles to internships](https://wcer.wisc.edu/news/detail/5-obstacles-that-stop-many-students-from-taking-an-internship)
-3. [CNBC on Handshake's 2025 Internships Index](https://www.cnbc.com/2025/02/21/applying-for-internships-is-nearly-twice-as-competitive-as-last-year-says-new-report.html)
+3. [Handshake, Internships Index 2025 (PDF)](https://joinhandshake.com/themes/handshake/dist/assets/downloads/network-trends/Handshake-Internships-Index-2025.pdf)
 4. Handshake: [About page](https://joinhandshake.com/about/), [App Store reviews](https://apps.apple.com/app/id1220620171), [Trustpilot reviews](https://nl-be.trustpilot.com/review/app.joinhandshake.com?page=3)
 5. [WayUp internships page](https://www.wayup.com/s/internships/) and [ownership](https://en.wikipedia.org/wiki/WayUp)
 6. ProFellow: [home page](https://www.profellow.com/), [founder's database guide](https://www.profellow.com/tips/secrets-to-using-the-profellow-database-2026-with-founder-dr-vicki-johnson/)
