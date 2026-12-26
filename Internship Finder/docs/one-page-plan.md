@@ -14,7 +14,7 @@
 |---|---|---|
 | Pages for six major groups | Reminders for one saved listing | Automatic applications |
 | Listing pages with cost, eligibility and first step | Saved lists | Messages from employers |
-| Filters: housing, travel, remote, part time, class year | Chat helper | Imported listings nobody has checked |
+| Filters: type, US or abroad, housing, travel, remote, part time, class year | Chat helper | Imported listings nobody has checked |
 | "Closing soon" and "Opening next" | More majors | Student accounts |
 | "Checked on" date, and closed listings removed automatically | | |
 | Weekly email updates, with a confirmed sign-up | | |
