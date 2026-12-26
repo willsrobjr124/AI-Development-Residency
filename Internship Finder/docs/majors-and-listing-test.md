@@ -74,6 +74,26 @@ Full details are in [starter-listings.csv](../data/starter-listings.csv).
 - **Allegheny County Human Services** (Pittsburgh): $15/hour, up to 29 hours a week. We didn't see a 2027 posting yet.
 - **Boston Globe internship**: closed November 1.
 
+## International opportunities, added December 26
+
+The counts above are from the first US search. These seven were added later.
+
+| Opportunity | For | Award | Deadline | Status |
+|---|---|---|---|---|
+| Santa Fe Institute research | US and international students | $7,000, housing, meals and travel | **Jan 13** | Ready |
+| MIT Summer Research Program | International rules not confirmed | Weekly stipend, housing, travel | **Jan 19** | Confirm details |
+| Boren Scholarship | US citizens, abroad | $12,500 to $25,000. Requires a year of federal work | **Jan 27** | Ready |
+| Fund for Education Abroad | US citizens, permanent residents, DACA | General amount not stated | Feb 3 | Confirm details |
+| Teaching Assistant Program in France | US citizens, permanent residents | About 1,010 euros a month, no housing | Feb 15 | Confirm details |
+| Gilman Scholarship | US citizens with Pell Grants, abroad | Up to $5,000 | Opens mid-January, due Feb 25 | Opens soon |
+| Freeman-ASIA | US citizens, permanent residents, in Asia | Up to $3,000 to $7,000 | Opens in February | Opens soon |
+
+**Already listed and open to international students:** the Whitney, the Philadelphia Museum of Art and APA, all with work authorization. The Air and Space Museum's two internships welcome applicants from outside the US, but its page doesn't explain visa rules.
+
+**Not added:** Humanity in Action, because its site blocked us from checking. The Critical Language Scholarship closed November 17, according to other sites.
+
+**Gap:** we found no scholarship for international students already studying in the US that we could confirm.
+
 ## What this changes in the design
 
 1. **"Can I afford it?" works.** Pay and housing vary widely, from $400 with no housing to $4,000 with housing, travel and dinners. That comparison is useful.
