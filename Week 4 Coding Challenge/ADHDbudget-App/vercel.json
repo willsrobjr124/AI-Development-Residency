@@ -2,6 +2,5 @@
   "buildCommand": "npx expo export --platform web",
   "outputDirectory": "dist",
   "framework": null,
-  "rewrites": [{ "source": "/(.*)", "destination": "/" }],
-  "crons": [{ "path": "/api/keep-alive", "schedule": "0 16 * * *" }]
+  "rewrites": [{ "source": "/(.*)", "destination": "/" }]
 }
